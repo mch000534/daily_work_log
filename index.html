@@ -388,6 +388,41 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   #gotoTodayBtn { padding: 7px 8px; font-size: .82rem; }
 }
 
+/* 範本/片段 */
+.tpl-wrap { position: relative; }
+.tpl-menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; max-width: min(320px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,.12); padding: 6px; display: none; z-index: 60; }
+.tpl-menu.open { display: block; }
+.tpl-menu .item { width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 8px; font-size: .9rem; color: var(--text); }
+.tpl-menu .item:hover { background: var(--surface-2); }
+.tpl-menu .empty { padding: 10px; font-size: .85rem; color: var(--muted); }
+.tpl-menu .meta { display:block; font-size:.78rem; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tpl-manage-list { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.tpl-manage-item { border:1px solid var(--border); border-radius:8px; padding:8px; background:var(--surface-2); }
+.tpl-manage-item input, .tpl-manage-item textarea { width:100%; margin-top:4px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; }
+.tpl-manage-item textarea { min-height:72px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.85rem; }
+.tpl-manage-item .row { display:flex; gap:6px; margin-top:8px; }
+.tpl-manage-item .row .btn { flex:1; justify-content:center; }
+
+/* 搜尋高亮與摘要 */
+mark.hit { background: #fde68a; color: inherit; padding: 0 .1em; border-radius: 2px; }
+html[data-theme="dark"] mark.hit { background: #854d0e; color: #fff7ed; }
+.entry-preview .ctx { color: var(--muted); }
+
+/* 待辦聚合 */
+.todo-panel { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.todo-panel summary { cursor: pointer; padding: 8px 10px; font-size: .88rem; color: var(--muted); user-select: none; }
+.todo-panel[open] summary { border-bottom: 1px solid var(--border); }
+.todo-items { max-height: 220px; overflow: auto; padding: 6px; display:flex; flex-direction:column; gap:4px; }
+.todo-item { display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border-radius:8px; font-size:.85rem; }
+.todo-item:hover { background: var(--surface); }
+.todo-item input { margin-top: 2px; }
+.todo-item .body { min-width:0; flex:1; }
+.todo-item .text { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.todo-item .date { font-size:.75rem; color:var(--muted); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.todo-empty { padding:10px; font-size:.85rem; color:var(--muted); }
+.filter-check { display:flex; align-items:center; gap:8px; font-size:.85rem; color:var(--text); }
+.filter-check input { width:16px; height:16px; }
+
 /* 窄螢幕：日期列與操作按鈕分兩行，避免日期文字擠壓重疊 */
 @media (max-width: 560px) {
   .editor-head { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -458,8 +493,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
             <option value="length-desc" data-page-node-id="r4PrS4okXHk8QLW8HxfoCE">內容長度（長→短）</option>
             <option value="length-asc" data-page-node-id="zXx7U9quaBcGhGual83Yci">內容長度（短→長）</option>
           </select>
+          <label class="filter-check"><input type="checkbox" id="filterOpenTodos"> 只看有未完成待辦</label>
+          <select id="filterAiSummary" title="依 AI 摘要篩選">
+            <option value="all">AI 摘要：全部</option>
+            <option value="has">AI 摘要：有</option>
+            <option value="none">AI 摘要：無</option>
+          </select>
         </div>
         <div id="tagFilters" style="margin-top:8px;" data-page-node-id="a9Kb42TxYxW6uxk9XKCVCg"></div>
+        <details class="todo-panel" id="todoPanel">
+          <summary>未完成待辦 <span id="todoCount"></span></summary>
+          <div class="todo-items" id="todoItems"></div>
+        </details>
         <button class="filter-toggle" id="statsToggle" type="button" data-page-node-id="ct9v4tJLZxyuTpZY8VFGaE"><svg class="i" aria-hidden="true" data-page-node-id="GsXoVTrThopry5knELIkrr"><use href="#i-chev-r" data-page-node-id="gYAkATxmh7CuZKtCU2tOvn"/></svg> 回顧統計與 AI 報告</button>
         <div class="stats-panel" id="statsPanel" data-page-node-id="WdoAgpcmvbqLxGfFIsNBkx">
           <div class="stats-row" data-page-node-id="QG5EZvzfsRKSr3LSqAbkNC">
@@ -500,6 +545,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
             <button class="btn icon" id="nextDay" title="後一天（Alt+→）" aria-label="後一天" data-page-node-id="2X25bcWDlc2g5gQwcVuXkQ"><svg class="i" aria-hidden="true" data-page-node-id="HXNvU9986B5CSY3K3YABBn"><use href="#i-chev-r" data-page-node-id="M0iPFJyTnFDgDRlQv151dZ"/></svg></button>
           </div>
           <span class="spacer" data-page-node-id="p1dixJ5P2qDycHQIjaR5Zw"></span>
+          <div class="tpl-wrap">
+            <button class="btn" id="templateBtn" type="button" title="插入每日範本">範本</button>
+            <div class="tpl-menu" id="templateMenu"></div>
+          </div>
+          <div class="tpl-wrap">
+            <button class="btn" id="snippetBtn" type="button" title="插入快速片段">片段</button>
+            <div class="tpl-menu" id="snippetMenu"></div>
+          </div>
           <button class="btn" id="gotoTodayBtn" style="display:none;" title="回到今天（Alt+T）" data-page-node-id="YEYfz7EnVYrwf82IuYZU0o">回到今天</button>
           <button class="btn" id="previewBtn" aria-pressed="false" title="切換 Markdown 預覽（Alt+P）" data-page-node-id="XnBGrCyl7tEec9VUOETAgw"><svg class="i" aria-hidden="true" data-page-node-id="vfePPMw46JDKpVAy0V6ZoV"><use href="#i-eye" data-page-node-id="C0QlW1SEsGThQ6kL3BqfJf"/></svg><span class="txt" data-page-node-id="lQRHcZkeXb8kk53RAPm8d6">預覽</span></button>
           <button class="btn icon" id="deleteDayBtn" title="刪除這一天的記錄（可從回收桶還原）" aria-label="刪除這一天的記錄" data-page-node-id="G7diMANVsoEjpNL69xsJPj"><svg class="i" aria-hidden="true" data-page-node-id="swpVDa43Gwn7u6BHjSNyZI"><use href="#i-trash" data-page-node-id="00o42KSGJf4M5mtTIxk8kJ"/></svg></button>
@@ -539,6 +592,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     </select>
     <p class="hint" data-page-node-id="9Kqzy36dzKBFlIGSHrVJNj">「跟隨系統」會隨裝置的深淺色設定自動切換。此偏好只存於本機，不會寫入備份檔，也不影響記錄內容。</p>
     <hr data-page-node-id="XqfVZ6PuY5uSDqDGPH8Yn3">
+    <h3>每日範本與快速片段</h3>
+    <p class="hint">範本適合晨會/下班回顧等較長內容；片段適合待辦、阻塞、明日計畫等短句。可在編輯器上方「範本/片段」一鍵插入。</p>
+    <button id="manageTemplatesBtn" class="btn" type="button">管理範本與片段</button>
+    <hr>
+    <h3>提醒通知</h3>
+    <label class="filter-check"><input type="checkbox" id="reminderEnabled"> 啟用每日提醒（今天還沒寫紀錄時通知）</label>
+    <label for="reminderTime">提醒時間</label>
+    <input type="time" id="reminderTime">
+    <label class="filter-check" style="margin-top:8px;"><input type="checkbox" id="reminderWeekdaysOnly"> 僅工作日提醒（週一至週五）</label>
+    <p class="hint">提醒需要瀏覽器通知權限；PWA/行動裝置在系統省電或未安裝時，通知時機可能受作業系統限制。</p>
+    <hr>
     <h3 data-page-node-id="DybyYHdSgC2ppWcnPH2pPh">AI 整理（BYOK）</h3>
     <p class="hint" data-page-node-id="YBcrdAYWWLd2K4E2WKcAqk">支援 OpenAI 相容 API（OpenAI、Groq、DeepSeek 等）。金鑰僅存在本機。</p>
     <label for="apiKey" data-page-node-id="shppHa4bnVPjl6cdiIQYg9">API Key</label>
@@ -822,6 +886,25 @@ function doPost(e) {
   </div>
 </div>
 
+<!-- 範本/片段管理 Modal -->
+<div id="templateModal" class="modal-overlay">
+  <div class="modal" style="max-width:760px;">
+    <h2>管理每日範本與快速片段</h2>
+    <p class="hint">範本與片段只存在本機。範本適合較完整的日誌結構，片段適合快速插入短句。</p>
+    <h3>每日範本</h3>
+    <div id="templateManageList" class="tpl-manage-list"></div>
+    <button id="addTemplateBtn" class="btn" type="button" style="margin-top:8px;">＋ 新增範本</button>
+    <hr>
+    <h3>快速片段</h3>
+    <div id="snippetManageList" class="tpl-manage-list"></div>
+    <button id="addSnippetBtn" class="btn" type="button" style="margin-top:8px;">＋ 新增片段</button>
+    <div class="modal-actions">
+      <button id="closeTemplateModalBtn" class="btn">關閉</button>
+      <button id="saveTemplateModalBtn" class="btn primary">儲存</button>
+    </div>
+  </div>
+</div>
+
 <div id="toastContainer" aria-live="polite" data-page-node-id="oB7CAfB9XAn61lVh7r51nH"></div>
 <div id="confirmOverlay" data-page-node-id="4eycFMABOyHDiXKggV9rMt"><div class="confirm-box" role="dialog" aria-modal="true" data-page-node-id="hNkIvrDsm1nLNPqnZTxMtU"><p id="confirmMsg" data-page-node-id="wl977tVzpdHqw4qJczUfrb"></p><div class="confirm-actions" data-page-node-id="0dyme6quAA0THE1webHtJG"><button class="btn" id="confirmCancel" data-page-node-id="lB3N7DOBGG7EBFV7zA9pIY">取消</button><button id="confirmOk" class="btn danger" data-page-node-id="WHK4Olsw23ClHRhOmhJQK6">確定</button></div></div></div>
 
@@ -927,9 +1010,24 @@ function isStorageAvailable() {
 const DEFAULT_SYSTEM_PROMPT = '你是專業的工作日誌整理助手。請一律使用繁體中文回應，將使用者提供的每日工作記錄整理成簡潔、有條理的摘要。使用條列式重點，保留重要細節、成果與待辦事項。只根據記錄內容整理，不要捏造資訊，也不要添加額外評論。';
 
 function loadData() {
+  const DEFAULT_TEMPLATES = [
+    { id: 'tpl-morning', name: '晨會', content: '## 晨會\n- 昨日完成：\n- 今日計畫：\n- 阻塞：\n' },
+    { id: 'tpl-evening', name: '下班回顧', content: '## 下班回顧\n- 今日完成：\n- 未完成/待續：\n- 明日重點：\n' }
+  ];
+  const DEFAULT_SNIPPETS = [
+    { id: 'snp-todo', name: '待辦', content: '- [ ] ' },
+    { id: 'snp-blocker', name: '阻塞', content: '- 阻塞：' },
+    { id: 'snp-tomorrow', name: '明日計畫', content: '## 明日計畫\n- ' }
+  ];
   const defaultData = {
     entries: {}, deleted: {}, trash: [], conflicts: [],
-    settings: { apiKey: '', apiBase: 'https://api.openai.com/v1', model: 'gpt-4o-mini', sheetUrl: '', sheetToken: '', systemPrompt: DEFAULT_SYSTEM_PROMPT, theme: 'system' }
+    templates: DEFAULT_TEMPLATES.slice(),
+    snippets: DEFAULT_SNIPPETS.slice(),
+    settings: {
+      apiKey: '', apiBase: 'https://api.openai.com/v1', model: 'gpt-4o-mini',
+      sheetUrl: '', sheetToken: '', systemPrompt: DEFAULT_SYSTEM_PROMPT, theme: 'system',
+      reminderEnabled: false, reminderTime: '20:00', reminderWeekdaysOnly: true
+    }
   };
   if (!isStorageAvailable()) return defaultData;
   try {
@@ -943,8 +1041,17 @@ function loadData() {
     if (!data.deleted) data.deleted = {};
     if (!Array.isArray(data.trash)) data.trash = [];
     if (!Array.isArray(data.conflicts)) data.conflicts = [];
+    if (!Array.isArray(data.templates)) data.templates = defaultData.templates.slice();
+    if (!Array.isArray(data.snippets)) data.snippets = defaultData.snippets.slice();
+    data.templates = data.templates.map((t, i) => ({ id: String(t?.id || ('tpl-' + i)), name: String(t?.name || '範本').slice(0, 40), content: String(t?.content || '') })).filter(t => t.name.trim());
+    data.snippets = data.snippets.map((s, i) => ({ id: String(s?.id || ('snp-' + i)), name: String(s?.name || '片段').slice(0, 40), content: String(s?.content || '') })).filter(s => s.name.trim());
+    if (!data.templates.length) data.templates = defaultData.templates.slice();
+    if (!data.snippets.length) data.snippets = defaultData.snippets.slice();
     if (!data.settings.systemPrompt) data.settings.systemPrompt = DEFAULT_SYSTEM_PROMPT;
     if (!['system', 'light', 'dark'].includes(data.settings.theme)) data.settings.theme = 'system';
+    if (typeof data.settings.reminderEnabled !== 'boolean') data.settings.reminderEnabled = false;
+    if (!/^\d{2}:\d{2}$/.test(String(data.settings.reminderTime || ''))) data.settings.reminderTime = '20:00';
+    if (typeof data.settings.reminderWeekdaysOnly !== 'boolean') data.settings.reminderWeekdaysOnly = true;
     return data;
   } catch (e) {
     window._storageDisabled = true;
@@ -1039,6 +1146,7 @@ function loadEditor(date, opts = {}) {
   renderAllTags();
   renderCalendar();
   renderEntryList();
+  renderTodoPanel();
   updateCharCount();
   updateSaveStatus(true);
   // 載入日期時依「有無文字內容」決定預設檢視模式：有內容先給唯讀的 Markdown 預覽，
@@ -1085,6 +1193,7 @@ function refreshAfterTagChange() {
   renderCalendar();
   renderTagFilters();
   renderEntryList();
+  renderTodoPanel();
 }
 
 function addTagToCurrent(tag) {
@@ -1117,6 +1226,7 @@ function doSave() {
   updateSaveStatus(true);
   renderCalendar();
   renderEntryList();
+  renderTodoPanel();
 }
 function autoSave() {
   clearTimeout(saveTimer);
@@ -1185,7 +1295,7 @@ function switchMode(mode) {
   document.body.dataset.pane = mode;
   btnEditor.classList.toggle('active', mode === 'editor');
   btnReview.classList.toggle('active', mode === 'review');
-  if (mode === 'review') { renderCalendar(); renderEntryList(); renderTagFilters(); }
+  if (mode === 'review') { renderCalendar(); renderEntryList(); renderTagFilters(); renderTodoPanel(); }
 }
 
 // ========== 日曆 / 列表 ==========
@@ -1235,8 +1345,46 @@ function renderTagFilters() {
   });
 }
 
+function hasOpenTodos(entry) {
+  return /^\s*(?:[-*+]|\d+\.)\s+\[ \]/m.test(String(entry?.content || ''));
+}
+function hasAiSummary(entry) {
+  return /(?:--- AI 整理 ---|--- AI 回顧報告 ---)/.test(String(entry?.content || ''));
+}
 function hasActiveFilter() {
-  return !!(searchInput.value.trim() || $('dateFrom').value || $('dateTo').value || selectedFilterTags.size);
+  const ai = $('filterAiSummary') ? $('filterAiSummary').value : 'all';
+  return !!(searchInput.value.trim() || $('dateFrom').value || $('dateTo').value || selectedFilterTags.size || $('filterOpenTodos')?.checked || ai !== 'all');
+}
+
+function escReg(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function highlightText(text, query) {
+  const src = String(text || '');
+  const q = String(query || '').trim();
+  if (!q) return esc(src);
+  const re = new RegExp(escReg(q), 'ig');
+  let out = '', last = 0, m;
+  while ((m = re.exec(src)) !== null) {
+    out += esc(src.slice(last, m.index));
+    out += `<mark class="hit">${esc(m[0])}</mark>`;
+    last = m.index + m[0].length;
+    if (re.lastIndex === m.index) re.lastIndex++;
+  }
+  out += esc(src.slice(last));
+  return out;
+}
+function buildSearchSnippet(content, query) {
+  const src = String(content || '').replace(/\s+/g, ' ').trim();
+  if (!src) return { html: '（無內容）' };
+  const q = String(query || '').trim();
+  if (!q) return { html: esc(src.slice(0, 160)) + (src.length > 160 ? '…' : '') };
+  const idx = src.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return { html: esc(src.slice(0, 160)) + (src.length > 160 ? '…' : '') };
+  const radius = 58;
+  const start = Math.max(0, idx - radius);
+  const end = Math.min(src.length, idx + q.length + radius);
+  const prefix = start > 0 ? '<span class="ctx">…</span>' : '';
+  const suffix = end < src.length ? '<span class="ctx">…</span>' : '';
+  return { html: prefix + highlightText(src.slice(start, end), q) + suffix };
 }
 
 // 回顧清單預設以今天為中心，只顯示前三天、今天、後三天（共 7 天）
@@ -1252,14 +1400,17 @@ function shortDateLabel(dateStr) {
 }
 
 function renderEntryList() {
-  const search = (searchInput.value || '').trim().toLowerCase();
+  const searchRaw = (searchInput.value || '').trim();
+  const search = searchRaw.toLowerCase();
   const dateFrom = $('dateFrom').value;
   const dateTo = $('dateTo').value;
   const sortBy = $('sortSelect').value;
+  const openTodosOnly = !!$('filterOpenTodos')?.checked;
+  const aiFilter = $('filterAiSummary')?.value || 'all';
   if ($('statsPanel') && $('statsPanel').classList.contains('open')) renderStats();
 
   const filterActive = hasActiveFilter();
-  // 搜尋、標籤、日期區間都是明確的「找資料」意圖，此時不套用 7 天視窗
+  // 搜尋、標籤、日期區間、特殊篩選都是明確的「找資料」意圖，此時不套用 7 天視窗
   const useWindow = !listWindowAll && !filterActive;
   const bounds = getNearbyDateBounds(getLocalDateString());
 
@@ -1269,6 +1420,10 @@ function renderEntryList() {
     if (dateTo && date > dateTo) return false;
     const entry = appData.entries[date];
     if (selectedFilterTags.size > 0 && !(entry.tags || []).some(t => selectedFilterTags.has(t))) return false;
+    if (openTodosOnly && !hasOpenTodos(entry)) return false;
+    const ai = hasAiSummary(entry);
+    if (aiFilter === 'has' && !ai) return false;
+    if (aiFilter === 'none' && ai) return false;
     if (search && !(entry.content || '').toLowerCase().includes(search) &&
         !(entry.tags || []).some(t => t.toLowerCase().includes(search))) return false;
     return true;
@@ -1307,16 +1462,130 @@ function renderEntryList() {
   dates.forEach(date => {
     const entry = appData.entries[date];
     const tags = entry.tags || [];
+    const snippet = buildSearchSnippet(entry.content || '', searchRaw);
     const item = document.createElement('div');
     item.className = 'entry-item' + (date === currentDate ? ' current' : '');
+    const tagHtml = tags.map(t => {
+      const hit = search && t.toLowerCase().includes(search);
+      return `<span class="tag-chip static">${hit ? highlightText(t, searchRaw) : esc(t)}</span>`;
+    }).join('');
     item.innerHTML = `
       <div class="entry-date">${esc(formatDisplayDate(date))}</div>
-      <div class="entry-preview">${esc((entry.content || '').slice(0, 160)) || '（無內容）'}</div>
-      ${tags.length ? `<div class="entry-tags">${tags.map(t => `<span class="tag-chip static">${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="entry-preview">${snippet.html}</div>
+      ${tags.length ? `<div class="entry-tags">${tagHtml}</div>` : ''}
     `;
     item.onclick = () => { loadEditor(date); switchMode('editor'); };
     entryList.appendChild(item);
   });
+}
+
+function collectOpenTodos() {
+  const out = [];
+  Object.keys(appData.entries).sort((a, b) => b.localeCompare(a)).forEach(date => {
+    const content = String(appData.entries[date]?.content || '');
+    content.split(/\r?\n/).forEach((line, idx) => {
+      const m = line.match(/^(\s*(?:[-*+]|\d+\.)\s+)\[ \]\s+(.*)$/);
+      if (m) out.push({ date, line: idx, text: m[2].trim() || '（空白待辦）' });
+    });
+  });
+  return out;
+}
+
+function renderTodoPanel() {
+  const box = $('todoItems');
+  const count = $('todoCount');
+  if (!box || !count) return;
+  const todos = collectOpenTodos();
+  count.textContent = todos.length ? `(${todos.length})` : '(0)';
+  if (!todos.length) {
+    box.innerHTML = '<div class="todo-empty">目前沒有未完成待辦。</div>';
+    return;
+  }
+  box.innerHTML = todos.slice(0, 200).map(t => `
+    <div class="todo-item">
+      <input type="checkbox" data-todo-date="${esc(t.date)}" data-todo-line="${t.line}" title="標記完成">
+      <div class="body">
+        <div class="text">${esc(t.text)}</div>
+        <div class="date" data-jump-date="${esc(t.date)}">${esc(shortDateLabel(t.date))} · ${esc(formatDisplayDate(t.date))}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleTodoAt(date, lineIndex) {
+  const entry = appData.entries[date];
+  if (!entry) return;
+  const next = toggleTaskLine(entry.content || '', lineIndex);
+  if (next === (entry.content || '')) return;
+  if (date === currentDate) {
+    contentEl.value = next;
+    updateCharCount();
+    clearTimeout(saveTimer); saveTimer = null;
+    doSave();
+    if (previewMode) renderPreview();
+  } else {
+    setEntry(date, { content: next, tags: (entry.tags || []).slice() });
+    renderCalendar(); renderEntryList(); renderTodoPanel();
+  }
+}
+
+function insertAtCursor(text) {
+  const t = String(text || '');
+  if (!t) return;
+  if (previewMode) setPreview(false, { focus: false });
+  contentEl.focus();
+  const start = typeof contentEl.selectionStart === 'number' ? contentEl.selectionStart : contentEl.value.length;
+  const end = typeof contentEl.selectionEnd === 'number' ? contentEl.selectionEnd : start;
+  const before = contentEl.value.slice(0, start);
+  const after = contentEl.value.slice(end);
+  const needPrefix = before && !/\n$/.test(before) ? '\n' : '';
+  const needSuffix = after && !/^\n/.test(t) && !/\n$/.test(t) ? '' : '';
+  const insert = needPrefix + t + needSuffix;
+  contentEl.value = before + insert + after;
+  const pos = (before + insert).length;
+  contentEl.setSelectionRange(pos, pos);
+  updateCharCount();
+  autoSave();
+  if (previewMode) renderPreview();
+}
+
+function renderTemplateMenu(type) {
+  const menu = $(type === 'template' ? 'templateMenu' : 'snippetMenu');
+  const items = type === 'template' ? (appData.templates || []) : (appData.snippets || []);
+  menu.innerHTML = items.map(item => `
+    <button class="item" type="button" data-insert-type="${type}" data-insert-id="${esc(item.id)}">
+      ${esc(item.name)}
+      <span class="meta">${esc(String(item.content || '').replace(/\s+/g, ' ').slice(0, 36))}</span>
+    </button>
+  `).join('') + `<button class="item" type="button" data-manage-type="${type}" style="color:var(--accent);">管理${type === 'template' ? '範本' : '片段'}…</button>`;
+}
+
+function openTemplateManager() {
+  renderTemplateManager();
+  $('templateModal').classList.add('active');
+}
+
+function renderTemplateManager() {
+  const mk = (items, type) => items.map((item, idx) => `
+    <div class="tpl-manage-item" data-manage-kind="${type}" data-manage-id="${esc(item.id)}">
+      <label>名稱<input data-field="name" value="${esc(item.name)}" maxlength="40"></label>
+      <label>內容<textarea data-field="content">${esc(item.content || '')}</textarea></label>
+      <div class="row">
+        <button class="btn danger" type="button" data-remove-kind="${type}" data-remove-id="${esc(item.id)}">刪除</button>
+      </div>
+    </div>
+  `).join('') || '<div class="empty">尚無項目</div>';
+  $('templateManageList').innerHTML = mk(appData.templates || [], 'template');
+  $('snippetManageList').innerHTML = mk(appData.snippets || [], 'snippet');
+}
+
+function collectManagedItems(kind) {
+  const root = kind === 'template' ? $('templateManageList') : $('snippetManageList');
+  return Array.from(root.querySelectorAll('.tpl-manage-item')).map((el, i) => ({
+    id: el.dataset.manageId || (kind === 'template' ? 'tpl-' : 'snp-') + Date.now() + '-' + i,
+    name: (el.querySelector('[data-field="name"]').value || '').trim().slice(0, 40),
+    content: el.querySelector('[data-field="content"]').value || ''
+  })).filter(i => i.name);
 }
 
 // ========== 共用 LLM 管線（BYOK，單日整理與週報共用）==========
@@ -1623,6 +1892,7 @@ function refreshViews(touchedCurrent, editorBefore) {
   if (touchedCurrent && contentEl.value === editorBefore) loadEditor(currentDate, { focus: false, keepView: true });
   else { renderCalendar(); renderEntryList(); renderAllTags(); }
   renderTagFilters();
+  renderTodoPanel();
 }
 
 // 完整雙向同步（先拉取、比對，再上傳）
@@ -1681,6 +1951,63 @@ function scheduleAutoSync() {
   if (!getSheetUrl()) return;
   clearTimeout(SYNC.timer);
   SYNC.timer = setTimeout(autoSyncToSheet, 2000);
+}
+
+// ========== 提醒通知 ==========
+const REMINDER = { timer: null, lastKey: '' };
+function isWeekday(dateStr) { const d = new Date(dateStr + 'T00:00:00').getDay(); return d >= 1 && d <= 5; }
+function hasTodayEntry() {
+  const e = appData.entries[getLocalDateString()];
+  return !!((e?.content || '').trim() || (e?.tags || []).length);
+}
+async function showReminderNotification() {
+  const title = '每日工作紀錄提醒';
+  const body = '今天還沒有寫紀錄，花 1 分鐘記下重點吧。';
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg?.showNotification) { await reg.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'dwl-reminder', renotify: true }); return; }
+    }
+  } catch (e) {}
+  if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body });
+}
+function scheduleReminderCheck() {
+  clearTimeout(REMINDER.timer);
+  const s = appData.settings || {};
+  if (!s.reminderEnabled) return;
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(s.reminderTime || '20:00'));
+  const hh = m ? +m[1] : 20, mm = m ? +m[2] : 0;
+  const now = new Date();
+  let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+  if (target <= now) target.setDate(target.getDate() + 1);
+  const delay = Math.min(target.getTime() - now.getTime(), 2147483647);
+  REMINDER.timer = setTimeout(async () => {
+    const today = getLocalDateString();
+    const ss = appData.settings || {};
+    const key = today + '|' + (ss.reminderTime || '');
+    if (ss.reminderEnabled && !(ss.reminderWeekdaysOnly && !isWeekday(today)) && !hasTodayEntry() && REMINDER.lastKey !== key) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        REMINDER.lastKey = key;
+        await showReminderNotification();
+      }
+    }
+    scheduleReminderCheck();
+  }, delay);
+}
+async function configureReminder() {
+  const s = appData.settings || {};
+  if (s.reminderEnabled && 'Notification' in window && Notification.permission === 'default') {
+    try {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { s.reminderEnabled = false; $('reminderEnabled').checked = false; saveData(appData); showToast('未授予通知權限，已關閉提醒。'); }
+    } catch (e) { s.reminderEnabled = false; $('reminderEnabled').checked = false; saveData(appData); }
+  }
+  scheduleReminderCheck();
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type === 'reminder-open-today') { loadEditor(getLocalDateString()); switchMode('editor'); }
+  });
 }
 
 $('syncBtn').onclick = () => syncNow();
@@ -1747,6 +2074,9 @@ function openSettings() {
   $('sheetToken').value = appData.settings.sheetToken || '';
   $('systemPrompt').value = appData.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT;
   $('themeSelect').value = getThemePref();
+  $('reminderEnabled').checked = !!appData.settings.reminderEnabled;
+  $('reminderTime').value = appData.settings.reminderTime || '20:00';
+  $('reminderWeekdaysOnly').checked = appData.settings.reminderWeekdaysOnly !== false;
   // 每次開啟設定都回到隱藏，避免離開後金鑰仍顯示在螢幕上
   SECRET_FIELDS.forEach(f => setSecretVisible(f, false));
   $('settingsModal').classList.add('active');
@@ -1920,17 +2250,87 @@ $('toggleWindowBtn').onclick = () => { listWindowAll = !listWindowAll; renderEnt
 $('dateFrom').addEventListener('change', renderEntryList);
 $('dateTo').addEventListener('change', renderEntryList);
 $('sortSelect').addEventListener('change', renderEntryList);
+$('filterOpenTodos').addEventListener('change', renderEntryList);
+$('filterAiSummary').addEventListener('change', renderEntryList);
 $('filterToggle').onclick = () => {
   const open = $('filterPanel').classList.toggle('open');
   $('filterToggle').classList.toggle('open', open);
 };
 $('clearFilters').onclick = () => {
   searchInput.value = ''; $('dateFrom').value = ''; $('dateTo').value = '';
+  $('filterOpenTodos').checked = false; $('filterAiSummary').value = 'all';
   selectedFilterTags.clear();
   renderTagFilters(); renderEntryList();
 };
 
 $('aiBtn').onclick = aiSummarize;
+
+// 範本 / 片段
+function closeTemplateMenus() {
+  document.querySelectorAll('.tpl-menu.open').forEach(m => m.classList.remove('open'));
+}
+function toggleTemplateMenu(type) {
+  const menu = $(type === 'template' ? 'templateMenu' : 'snippetMenu');
+  const other = $(type === 'template' ? 'snippetMenu' : 'templateMenu');
+  other.classList.remove('open');
+  renderTemplateMenu(type);
+  menu.classList.toggle('open');
+}
+$('templateBtn').onclick = e => { e.stopPropagation(); toggleTemplateMenu('template'); };
+$('snippetBtn').onclick = e => { e.stopPropagation(); toggleTemplateMenu('snippet'); };
+document.addEventListener('click', closeTemplateMenus);
+document.querySelectorAll('.tpl-menu').forEach(menu => {
+  menu.addEventListener('click', e => {
+    const insertBtn = e.target.closest('[data-insert-id]');
+    const manageBtn = e.target.closest('[data-manage-type]');
+    if (insertBtn) {
+      const type = insertBtn.dataset.insertType;
+      const id = insertBtn.dataset.insertId;
+      const item = (type === 'template' ? appData.templates : appData.snippets).find(x => x.id === id);
+      if (item) insertAtCursor(item.content);
+      closeTemplateMenus();
+    } else if (manageBtn) {
+      closeTemplateMenus();
+      openTemplateManager();
+    }
+  });
+});
+$('manageTemplatesBtn').onclick = () => { $('settingsModal').classList.remove('active'); openTemplateManager(); };
+$('closeTemplateModalBtn').onclick = () => $('templateModal').classList.remove('active');
+$('addTemplateBtn').onclick = () => { appData.templates.push({ id: 'tpl-' + Date.now(), name: '新範本', content: '' }); renderTemplateManager(); };
+$('addSnippetBtn').onclick = () => { appData.snippets.push({ id: 'snp-' + Date.now(), name: '新片段', content: '' }); renderTemplateManager(); };
+$('templateModal').addEventListener('click', e => {
+  const removeBtn = e.target.closest('[data-remove-kind]');
+  if (!removeBtn) return;
+  const kind = removeBtn.dataset.removeKind;
+  const id = removeBtn.dataset.removeId;
+  if (kind === 'template') appData.templates = appData.templates.filter(t => t.id !== id);
+  else appData.snippets = appData.snippets.filter(s => s.id !== id);
+  renderTemplateManager();
+});
+$('saveTemplateModalBtn').onclick = () => {
+  const templates = collectManagedItems('template');
+  const snippets = collectManagedItems('snippet');
+  appData.templates = templates.length ? templates : appData.templates;
+  appData.snippets = snippets.length ? snippets : appData.snippets;
+  saveData(appData);
+  renderTemplateMenu('template');
+  renderTemplateMenu('snippet');
+  $('templateModal').classList.remove('active');
+  showToast('範本與片段已儲存。', 'success');
+};
+
+// 待辦聚合
+$('todoItems').addEventListener('change', e => {
+  const cb = e.target;
+  if (cb?.dataset?.todoDate) toggleTodoAt(cb.dataset.todoDate, Number(cb.dataset.todoLine));
+});
+$('todoItems').addEventListener('click', e => {
+  const jump = e.target.closest('[data-jump-date]');
+  if (!jump) return;
+  loadEditor(jump.dataset.jumpDate);
+  switchMode('editor');
+});
 
 // 更多選單
 const moreBtn = $('moreBtn'), moreMenu = $('moreMenu');
@@ -1942,7 +2342,7 @@ moreBtn.onclick = e => {
 document.addEventListener('click', () => { moreMenu.classList.remove('open'); moreBtn.setAttribute('aria-expanded', false); });
 
 $('settingsBtn').onclick = openSettings;
-$('saveSettingsBtn').onclick = () => {
+$('saveSettingsBtn').onclick = async () => {
   appData.settings.apiKey = $('apiKey').value.trim();
   appData.settings.apiBase = $('apiBase').value.trim() || 'https://api.openai.com/v1';
   appData.settings.model = $('model').value.trim() || 'gpt-4o-mini';
@@ -1950,11 +2350,15 @@ $('saveSettingsBtn').onclick = () => {
   appData.settings.sheetToken = $('sheetToken').value.trim();
   appData.settings.systemPrompt = $('systemPrompt').value.trim() || DEFAULT_SYSTEM_PROMPT;
   appData.settings.theme = THEME_VALUES.includes($('themeSelect').value) ? $('themeSelect').value : 'system';
+  appData.settings.reminderEnabled = !!$('reminderEnabled').checked;
+  appData.settings.reminderTime = /^\d{2}:\d{2}$/.test($('reminderTime').value) ? $('reminderTime').value : '20:00';
+  appData.settings.reminderWeekdaysOnly = !!$('reminderWeekdaysOnly').checked;
   saveData(appData);
   applyTheme();
   $('settingsModal').classList.remove('active');
   showToast('設定已儲存');
   if (appData.settings.sheetUrl) syncNow({ silent: true });
+  await configureReminder();
 };
 $('resetSystemPromptBtn').onclick = () => { $('systemPrompt').value = DEFAULT_SYSTEM_PROMPT; };
 // 主題為介面偏好，改變時立即套用並寫入本機（不進備份檔）
@@ -2026,12 +2430,14 @@ function buildBackup() {
   const s = appData.settings || {};
   return {
     _format: 'dailyWorkLogBackup',
-    _version: 2,
+    _version: 3,
     _exportedAt: new Date().toISOString(),
     _note: '備份不含 API Key、同步密碼與同步網址；匯入時不會變更本機設定，也不會帶入刪除狀態。',
     entries,
     trash: Array.isArray(appData.trash) ? appData.trash.slice() : [],
     conflicts: Array.isArray(appData.conflicts) ? appData.conflicts.slice() : [],
+    templates: Array.isArray(appData.templates) ? appData.templates.map(t => ({ id: String(t.id || ''), name: String(t.name || ''), content: String(t.content || '') })) : [],
+    snippets: Array.isArray(appData.snippets) ? appData.snippets.map(s2 => ({ id: String(s2.id || ''), name: String(s2.name || ''), content: String(s2.content || '') })) : [],
     settings: { apiBase: s.apiBase || '', model: s.model || '', systemPrompt: s.systemPrompt || '' }
   };
 }
@@ -2128,7 +2534,9 @@ function parseBackup(text) {
       });
     });
   }
-  return { entries, trash, conflicts };
+  const templates = Array.isArray(obj.templates) ? obj.templates.map((t, i) => ({ id: String(t?.id || 'tpl-' + i), name: String(t?.name || '').trim().slice(0, 40), content: String(t?.content || '') })).filter(t => t.name) : [];
+  const snippets = Array.isArray(obj.snippets) ? obj.snippets.map((s, i) => ({ id: String(s?.id || 'snp-' + i), name: String(s?.name || '').trim().slice(0, 40), content: String(s?.content || '') })).filter(s => s.name) : [];
+  return { entries, trash, conflicts, templates, snippets };
 }
 
 let pendingBackup = null;
@@ -2140,10 +2548,15 @@ function openImportSummary(b) {
     return cur && (b.entries[d].updatedAt || 0) > (cur.updatedAt || 0);
   }).length;
   $('importSummary').innerHTML =
-    `<div>備份檔包含 <strong>${dates.length}</strong> 筆記錄、<strong>${b.trash.length}</strong> 筆回收桶項目、<strong>${(b.conflicts || []).length}</strong> 筆衝突版本。</div>` +
+    `<div>備份檔包含 <strong>${dates.length}</strong> 筆記錄、<strong>${b.trash.length}</strong> 筆回收桶項目、<strong>${(b.conflicts || []).length}</strong> 筆衝突版本、<strong>${(b.templates || []).length}</strong> 個範本、<strong>${(b.snippets || []).length}</strong> 個片段。</div>` +
     `<div>與本機重疊 <strong>${overlap}</strong> 筆，其中備份較新 <strong>${newer}</strong> 筆。</div>` +
-    `<p class="hint" style="margin-top:8px;">「合併」保留本機較新的內容；「覆蓋」以備份取代全部本機記錄。兩者都不會變更本機設定，也不會帶入備份中的刪除狀態。</p>`;
+    `<p class="hint" style="margin-top:8px;">「合併」保留本機較新的內容，範本/片段以 ID 合併；「覆蓋」以備份取代全部本機記錄與範本/片段。兩者都不會變更本機設定，也不會帶入備份中的刪除狀態。</p>`;
   $('importModal').classList.add('active');
+}
+function mergeNamedItems(local, incoming) {
+  const map = new Map((local || []).map(i => [i.id, { ...i }]));
+  (incoming || []).forEach(i => { if (i?.id && !map.has(i.id)) map.set(i.id, { id: String(i.id), name: String(i.name || ''), content: String(i.content || '') }); });
+  return Array.from(map.values()).filter(i => i.name);
 }
 function applyBackup(b, mode) {
   flushSave();
@@ -2156,6 +2569,8 @@ function applyBackup(b, mode) {
     appData.deleted = {};
     appData.trash = b.trash.slice();
     appData.conflicts = (b.conflicts || []).slice();
+    if (Array.isArray(b.templates) && b.templates.length) appData.templates = b.templates.map(t => ({ ...t }));
+    if (Array.isArray(b.snippets) && b.snippets.length) appData.snippets = b.snippets.map(s2 => ({ ...s2 }));
   } else {
     Object.keys(b.entries).forEach(date => {
       const incoming = b.entries[date];
@@ -2171,10 +2586,13 @@ function applyBackup(b, mode) {
     const cIds = new Set(appData.conflicts.map(c => c.id));
     (b.conflicts || []).forEach(c => { if (!cIds.has(c.id)) { appData.conflicts.push(c); cIds.add(c.id); } });
     appData.conflicts.sort((a, c) => (c.savedAt || 0) - (a.savedAt || 0));
+    if (Array.isArray(b.templates) && b.templates.length) appData.templates = mergeNamedItems(appData.templates, b.templates);
+    if (Array.isArray(b.snippets) && b.snippets.length) appData.snippets = mergeNamedItems(appData.snippets, b.snippets);
   }
   saveData(appData);
   loadEditor(currentDate, { focus: false });
   renderTagFilters();
+  renderTemplateMenu('template'); renderTemplateMenu('snippet');
   if (getSheetUrl()) syncNow({ silent: true });
   $('importModal').classList.remove('active');
   pendingBackup = null;
@@ -2398,7 +2816,11 @@ applyTheme();
 if (window._storageDisabled) showStorageWarning();
 else checkStorageCapacity();
 renderTagFilters();
+renderTemplateMenu('template');
+renderTemplateMenu('snippet');
+renderTodoPanel();
 loadEditor(currentDate);
+configureReminder();
 if (getSheetUrl()) syncNow({ silent: true });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
