@@ -821,9 +821,10 @@ function doPost(e) {
 <div id="aiModal" class="modal-overlay" data-page-node-id="mhF0gDtg3lp757eiyKEBit">
   <div class="modal" data-page-node-id="eorDTAXSXe3LiDgonwGQBh">
     <h2 data-page-node-id="59pHgceIDGK25TqvZZDtgv">AI 整理結果</h2>
-    <textarea id="aiResult" readonly></textarea>
+    <textarea id="aiResult"></textarea>
     <div class="modal-actions" data-page-node-id="Vs4uZIanGaDxDmqJDsq3qs">
       <button id="closeAiBtn" class="btn" data-page-node-id="19JuEhHJwbjNhy6Df7HwL9">關閉</button>
+      <button id="rerunAiBtn" class="btn" title="以目前結果內容再次整理"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg>再整理</button>
       <button id="applyAppendBtn" class="btn" data-page-node-id="wj8CNmkuGNG7SccTxCuWlp">附加到結尾</button>
       <button id="applyReplaceBtn" class="btn primary" data-page-node-id="5TJWpRHMb6eTBXWy0xG9ij">取代原文</button>
     </div>
@@ -864,9 +865,10 @@ function doPost(e) {
   <div class="modal" data-page-node-id="RfizTEngnE9p2TfJfYreeA">
     <h2 data-page-node-id="tM0Gql1SBTugznsM5KC31U">AI 回顧報告</h2>
     <p class="hint" id="reportRange" data-page-node-id="4SABxtdJKTg1AzvSqDGw6p"></p>
-    <textarea id="reportResult" readonly></textarea>
+    <textarea id="reportResult"></textarea>
     <div class="modal-actions" data-page-node-id="Yud458F8CpT5PkQ7KcdEGb">
       <button id="closeReportBtn" class="btn" data-page-node-id="Ud0c46IFTwZgJBmLwCYBNy">關閉</button>
+      <button id="rerunReportBtn" class="btn" title="以目前報告內容再次整理"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg>再整理</button>
       <button id="copyReportBtn" class="btn" data-page-node-id="Fc1UBYC67QLKAMG0x283JA">複製</button>
       <button id="appendReportBtn" class="btn primary" data-page-node-id="dB5TgeYYFtOMDVK2UJcBEc">附加到今天</button>
     </div>
@@ -1620,6 +1622,16 @@ async function callLLM(systemPrompt, userPrompt) {
   return data.choices?.[0]?.message?.content || '無法取得結果';
 }
 
+function setAiModalBusy(busy, label) {
+  const btns = ['rerunAiBtn', 'applyAppendBtn', 'applyReplaceBtn', 'closeAiBtn'];
+  btns.forEach(id => { const b = $(id); if (b) b.disabled = !!busy; });
+  const rerun = $('rerunAiBtn');
+  if (rerun) {
+    if (busy) { rerun.dataset.orig = rerun.innerHTML; rerun.innerHTML = '<svg class="i spin" aria-hidden="true"><use href="#i-loader"/></svg>' + (label || '整理中...'); }
+    else if (rerun.dataset.orig) { rerun.innerHTML = rerun.dataset.orig; delete rerun.dataset.orig; }
+  }
+}
+
 async function aiSummarize() {
   const text = contentEl.value.trim();
   if (!text) { showToast('這一天還沒有內容可以整理。'); return; }
@@ -1631,12 +1643,28 @@ async function aiSummarize() {
     const result = await callLLM(appData.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT, `記錄內容：\n${text}`);
     if (result === null) return;
     $('aiResult').value = result;
+    setAiModalBusy(false);
     $('aiModal').classList.add('active');
   } catch (e) {
     showToast('AI 請求失敗：' + e.message + '\n請檢查 API Key、Base URL 與模型名稱是否正確。', 'error');
   } finally {
     btn.disabled = false;
     btn.innerHTML = orig;
+  }
+}
+
+async function rerunAiSummarize() {
+  const text = $('aiResult').value.trim();
+  if (!text) { showToast('目前沒有內容可以整理。'); return; }
+  setAiModalBusy(true, '整理中...');
+  try {
+    const result = await callLLM(appData.settings.systemPrompt || DEFAULT_SYSTEM_PROMPT, `請根據以下內容（可能已手動編輯）再次整理，保留重點與待辦，不要捏造資訊：\n\n${text}`);
+    if (result === null) return;
+    $('aiResult').value = result;
+  } catch (e) {
+    showToast('AI 請求失敗：' + e.message + '\n請檢查 API Key、Base URL 與模型名稱是否正確。', 'error');
+  } finally {
+    setAiModalBusy(false);
   }
 }
 
@@ -1696,6 +1724,16 @@ function renderStats() {
     : '<div>範圍內沒有標籤。</div>';
 }
 
+function setReportModalBusy(busy, label) {
+  const btns = ['rerunReportBtn', 'copyReportBtn', 'appendReportBtn', 'closeReportBtn'];
+  btns.forEach(id => { const b = $(id); if (b) b.disabled = !!busy; });
+  const rerun = $('rerunReportBtn');
+  if (rerun) {
+    if (busy) { rerun.dataset.orig = rerun.innerHTML; rerun.innerHTML = '<svg class="i spin" aria-hidden="true"><use href="#i-loader"/></svg>' + (label || '整理中...'); }
+    else if (rerun.dataset.orig) { rerun.innerHTML = rerun.dataset.orig; delete rerun.dataset.orig; }
+  }
+}
+
 async function generateReport() {
   const range = $('statsRange').value;
   const s = computeStats(appData.entries, range, getLocalDateString());
@@ -1712,12 +1750,28 @@ async function generateReport() {
     if (result === null) return;
     $('reportRange').textContent = `${label}回顧：${s.start} ～ ${s.end}，共 ${s.days} 天記錄。`;
     $('reportResult').value = result;
+    setReportModalBusy(false);
     $('reportModal').classList.add('active');
   } catch (e) {
     showToast('AI 報告失敗：' + e.message + '\n請檢查 API Key、Base URL 與模型名稱是否正確。', 'error');
   } finally {
     btn.disabled = false;
     btn.innerHTML = orig;
+  }
+}
+
+async function rerunReport() {
+  const text = $('reportResult').value.trim();
+  if (!text) { showToast('目前沒有內容可以整理。'); return; }
+  setReportModalBusy(true, '整理中...');
+  try {
+    const result = await callLLM(DEFAULT_REPORT_PROMPT, `請根據以下回顧報告內容（可能已手動編輯）再次整理，保留重點、成果、待辦與需跟進事項，不要捏造資訊：\n\n${text}`);
+    if (result === null) return;
+    $('reportResult').value = result;
+  } catch (e) {
+    showToast('AI 報告失敗：' + e.message + '\n請檢查 API Key、Base URL 與模型名稱是否正確。', 'error');
+  } finally {
+    setReportModalBusy(false);
   }
 }
 
@@ -1728,6 +1782,7 @@ $('statsToggle').onclick = () => {
 };
 $('statsRange').addEventListener('change', renderStats);
 $('reportBtn').onclick = generateReport;
+$('rerunReportBtn').onclick = rerunReport;
 $('closeReportBtn').onclick = () => $('reportModal').classList.remove('active');
 $('copyReportBtn').onclick = async () => {
   const text = $('reportResult').value;
@@ -2413,6 +2468,7 @@ $('applyAppendBtn').onclick = () => {
   updateCharCount(); autoSave(); if (previewMode) renderPreview();
   $('aiModal').classList.remove('active');
 };
+$('rerunAiBtn').onclick = rerunAiSummarize;
 $('closeAiBtn').onclick = () => $('aiModal').classList.remove('active');
 
 // ========== 備份匯出／匯入、回收桶、單日刪除 ==========
