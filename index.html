@@ -320,6 +320,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .secret-toggle:hover { background: var(--surface); color: var(--text); }
 .secret-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .secret-toggle .i { width: 18px; height: 18px; }
+/* 模型名稱 + 取得模型 */
+.model-row { display: flex; gap: 6px; align-items: stretch; }
+.model-row input { flex: 1; min-width: 0; }
+.model-row .btn { flex: none; white-space: nowrap; }
+#modelSelect { margin-top: 6px; }
 .modal ol.tut, .modal ul.tut { margin: 6px 0 0; padding-left: 1.4em; font-size: .88rem; line-height: 1.7; }
 .modal .tut code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--tag-bg); padding: .05em .35em; border-radius: 4px; }
 .modal .hint { color: var(--muted); font-size: .82rem; margin: 4px 0 0; }
@@ -622,7 +627,12 @@ html[data-theme="dark"] mark.hit { background: #854d0e; color: #fff7ed; }
     <label for="apiBase" data-page-node-id="Bs2LfEmF6idmfYrcLWYEqr">API Base URL</label>
     <input type="text" id="apiBase" placeholder="https://api.openai.com/v1" data-page-node-id="CgBn9y5LoQnSHD9uEY1tno">
     <label for="model" data-page-node-id="vSgC9ZP2B5B9I3xRIyVZJZ">模型名稱</label>
-    <input type="text" id="model" placeholder="gpt-4o-mini" data-page-node-id="qY0lSzty5TJsUsVq17ijgU">
+    <div class="model-row">
+      <input type="text" id="model" placeholder="gpt-4o-mini" data-page-node-id="qY0lSzty5TJsUsVq17ijgU">
+      <button class="btn" id="fetchModelsBtn" type="button" title="從 API 取得可用模型清單"><svg class="i" aria-hidden="true"><use href="#i-sync"/></svg><span>取得模型</span></button>
+    </div>
+    <select id="modelSelect" style="display:none;" title="選擇取得的模型"></select>
+    <p class="hint" id="modelHint" style="display:none;"></p>
     <label for="systemPrompt" data-page-node-id="gAMvP1LLanDDi8MyjBTI2G">System Prompt</label>
     <textarea id="systemPrompt" style="min-height:120px;"></textarea>
     <button id="resetSystemPromptBtn" class="btn" type="button" style="margin-top:6px;" data-page-node-id="MVkeFpVrOT8nSlxCe50pqI">還原預設</button>
@@ -2458,10 +2468,86 @@ function openSettings() {
   $('reminderEnabled').checked = !!appData.settings.reminderEnabled;
   $('reminderTime').value = appData.settings.reminderTime || '20:00';
   $('reminderWeekdaysOnly').checked = appData.settings.reminderWeekdaysOnly !== false;
+  resetModelPicker();
   // 每次開啟設定都回到隱藏，避免離開後金鑰仍顯示在螢幕上
   SECRET_FIELDS.forEach(f => setSecretVisible(f, false));
   $('settingsModal').classList.add('active');
 }
+
+// ========== 取得可用模型 ==========
+let fetchedModels = [];
+function resetModelPicker() {
+  fetchedModels = [];
+  const sel = $('modelSelect'), hint = $('modelHint');
+  if (sel) { sel.innerHTML = ''; sel.value = ''; sel.style.display = 'none'; }
+  if (hint) { hint.textContent = ''; hint.style.display = 'none'; }
+}
+// 相容 OpenAI（data[]）、Ollama（models[{name}]）等常見回應形狀
+function extractModelIds(payload) {
+  const arr = Array.isArray(payload) ? payload
+    : Array.isArray(payload?.data) ? payload.data
+    : Array.isArray(payload?.models) ? payload.models
+    : Array.isArray(payload?.result) ? payload.result
+    : Array.isArray(payload?.items) ? payload.items
+    : [];
+  const ids = arr.map(m => {
+    if (typeof m === 'string') return m;
+    if (!m || typeof m !== 'object') return '';
+    return m.id || m.name || m.model || m.slug || '';
+  }).map(s => String(s).trim()).filter(Boolean);
+  return Array.from(new Set(ids)).sort((a, b) => a.localeCompare(b));
+}
+async function fetchModelList() {
+  const btn = $('fetchModelsBtn');
+  const apiKey = $('apiKey').value.trim();
+  const base = ($('apiBase').value.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  if (!apiKey) { showToast('請先填入 API Key。'); $('apiKey').focus(); return; }
+  if (!/^https?:\/\//i.test(base)) { showToast('API Base URL 需以 http:// 或 https:// 開頭。'); $('apiBase').focus(); return; }
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<svg class="i spin" aria-hidden="true"><use href="#i-loader"/></svg><span>取得中…</span>';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(`${base}/models`, {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${apiKey}` },
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      if (res.status === 401 || res.status === 403) throw new Error(`API Key 無效或權限不足（HTTP ${res.status}）。`);
+      throw new Error(`HTTP ${res.status}` + (text ? '：' + text.replace(/\s+/g, ' ').slice(0, 140) : ''));
+    }
+    const data = await res.json().catch(() => null);
+    const ids = extractModelIds(data);
+    if (!ids.length) throw new Error('API 沒有回傳模型清單，請直接輸入模型名稱。');
+    fetchedModels = ids;
+    const sel = $('modelSelect');
+    sel.innerHTML = ids.map(id => `<option value="${esc(id)}">${esc(id)}</option>`).join('');
+    const cur = $('model').value.trim();
+    if (cur && ids.includes(cur)) sel.value = cur;
+    sel.style.display = 'block';
+    const hint = $('modelHint');
+    hint.style.display = 'block';
+    hint.textContent = `已取得 ${ids.length} 個模型；可從下方選擇，或直接在上方輸入自訂名稱。`;
+    showToast(`已取得 ${ids.length} 個模型。`, 'success');
+  } catch (e) {
+    const msg = e && e.name === 'AbortError' ? '取得模型逾時（15 秒）。' : ((e && e.message) || '未知錯誤');
+    showToast('取得模型失敗：' + msg + '\n請確認 API Base URL、API Key 與服務端是否允許跨來源（CORS）。', 'error');
+  } finally {
+    clearTimeout(timer);
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+$('fetchModelsBtn').onclick = fetchModelList;
+$('modelSelect').onchange = () => {
+  const v = $('modelSelect').value;
+  if (v) $('model').value = v;
+};
+$('apiBase').addEventListener('input', resetModelPicker);
+$('apiKey').addEventListener('input', resetModelPicker);
 
 // ========== Markdown 預覽 ==========
 function mdInline(t) {
