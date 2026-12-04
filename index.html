@@ -6,15 +6,23 @@
 <title>每日工作紀錄</title>
 <meta name="theme-color" content="#4f46e5" data-page-node-id="oPqi6qFGvnbTVYpt3866EQ">
 <script>
-/* 盡早套用主題，避免載入時閃爍；主程式的 STORAGE_KEY 沿用同一個值 */
+/* 盡早套用主題，避免載入時閃爍；主題偏好獨立存於 localStorage，資料本體已改用 IndexedDB */
 (function () {
   window.__DWL_STORAGE_KEY = 'dailyWorkLog_v1';
+  window.__DWL_UI_PREFS_KEY = 'dwl_ui_prefs';
   var pref = 'system';
   try {
-    var raw = localStorage.getItem(window.__DWL_STORAGE_KEY);
-    if (raw) {
-      var d = JSON.parse(raw);
-      pref = (d && d.settings && d.settings.theme) || 'system';
+    var rawPrefs = localStorage.getItem(window.__DWL_UI_PREFS_KEY);
+    if (rawPrefs) {
+      var p = JSON.parse(rawPrefs);
+      pref = (p && p.theme) || 'system';
+    } else {
+      // 舊版相容：第一次升級前仍從舊資料讀主題
+      var raw = localStorage.getItem(window.__DWL_STORAGE_KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        pref = (d && d.settings && d.settings.theme) || 'system';
+      }
     }
   } catch (e) { pref = 'system'; }
   if (pref !== 'light' && pref !== 'dark') pref = 'system';
@@ -35,7 +43,7 @@
 2. 右側為編輯區，內容自動儲存到本機瀏覽器；左側可用日曆、搜尋、標籤快速找到過往記錄。
 3. 快捷鍵：Ctrl/⌘+K 搜尋、Alt+← / Alt+→ 前後一天、Alt+T 回到今天、Alt+P 切換 Markdown 預覽。
 4. 「設定」可填入 LLM API Key（OpenAI 相容）與 Google 試算表同步網址（設定內附「Google 試算表設定教學」與可複製的程式碼）。
-5. 資料僅存在本機 localStorage；可隨時匯出／匯入 JSON 備份（備份不含 API Key 與同步密碼）。
+5. 資料存在本機 IndexedDB（主題偏好與草稿救援在 localStorage）；可隨時匯出／匯入 JSON 備份（備份不含 API Key 與同步密碼）。
 6. 「回顧」側欄可展開本週／本月統計並用 AI 產生回顧報告；Markdown 預覽中的待辦方塊可直接勾選並回存。
 7. 「設定 → 外觀」可切換跟隨系統／淺色／深色；「更多」可匯出當天 Markdown、匯出／匯入 JSON 備份與查看回收桶、衝突版本。
 8. 「回顧」記錄清單預設只顯示前三天、今天、後三天共 7 天；按「顯示全部」或用搜尋／篩選可查看其餘日期。
@@ -400,8 +408,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .tpl-manage-item { border:1px solid var(--border); border-radius:8px; padding:8px; background:var(--surface-2); }
 .tpl-manage-item input, .tpl-manage-item textarea { width:100%; margin-top:4px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; }
 .tpl-manage-item textarea { min-height:72px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.85rem; }
-.tpl-manage-item .row { display:flex; gap:6px; margin-top:8px; }
-.tpl-manage-item .row .btn { flex:1; justify-content:center; }
+.tpl-manage-item .row { display:flex; gap:6px; margin-top:8px; justify-content:flex-end; }
+.tpl-manage-item .row .btn { flex:none; justify-content:center; }
 
 /* 搜尋高亮與摘要 */
 mark.hit { background: #fde68a; color: inherit; padding: 0 .1em; border-radius: 2px; }
@@ -422,6 +430,7 @@ html[data-theme="dark"] mark.hit { background: #854d0e; color: #fff7ed; }
 .todo-empty { padding:10px; font-size:.85rem; color:var(--muted); }
 .filter-check { display:flex; align-items:center; gap:8px; font-size:.85rem; color:var(--text); }
 .filter-check input { width:16px; height:16px; }
+.filter-panel .filter-check input[type="checkbox"] { flex:none; width:16px; height:16px; padding:0; margin:0; accent-color: var(--accent); }
 
 /* 窄螢幕：日期列與操作按鈕分兩行，避免日期文字擠壓重疊 */
 @media (max-width: 560px) {
@@ -1011,17 +1020,23 @@ function isStorageAvailable() {
 
 const DEFAULT_SYSTEM_PROMPT = '你是專業的工作日誌整理助手。請一律使用繁體中文回應，將使用者提供的每日工作記錄整理成簡潔、有條理的摘要。使用條列式重點，保留重要細節、成果與待辦事項。只根據記錄內容整理，不要捏造資訊，也不要添加額外評論。';
 
-function loadData() {
-  const DEFAULT_TEMPLATES = [
-    { id: 'tpl-morning', name: '晨會', content: '## 晨會\n- 昨日完成：\n- 今日計畫：\n- 阻塞：\n' },
-    { id: 'tpl-evening', name: '下班回顧', content: '## 下班回顧\n- 今日完成：\n- 未完成/待續：\n- 明日重點：\n' }
-  ];
-  const DEFAULT_SNIPPETS = [
-    { id: 'snp-todo', name: '待辦', content: '- [ ] ' },
-    { id: 'snp-blocker', name: '阻塞', content: '- 阻塞：' },
-    { id: 'snp-tomorrow', name: '明日計畫', content: '## 明日計畫\n- ' }
-  ];
-  const defaultData = {
+const UI_PREFS_KEY = window.__DWL_UI_PREFS_KEY || 'dwl_ui_prefs';
+const DRAFT_KEY = 'dwl_draft';
+const DB_NAME = 'dailyWorkLogDB';
+const DB_VERSION = 1;
+
+const DEFAULT_TEMPLATES = [
+  { id: 'tpl-morning', name: '晨會', content: '## 晨會\n- 昨日完成：\n- 今日計畫：\n- 阻塞：\n' },
+  { id: 'tpl-evening', name: '下班回顧', content: '## 下班回顧\n- 今日完成：\n- 未完成/待續：\n- 明日重點：\n' }
+];
+const DEFAULT_SNIPPETS = [
+  { id: 'snp-todo', name: '待辦', content: '- [ ] ' },
+  { id: 'snp-blocker', name: '阻塞', content: '- 阻塞：' },
+  { id: 'snp-tomorrow', name: '明日計畫', content: '## 明日計畫\n- ' }
+];
+
+function getDefaultData() {
+  return {
     entries: {}, deleted: {}, trash: [], conflicts: [],
     templates: DEFAULT_TEMPLATES.slice(),
     snippets: DEFAULT_SNIPPETS.slice(),
@@ -1031,51 +1046,342 @@ function loadData() {
       reminderEnabled: false, reminderTime: '20:00', reminderWeekdaysOnly: true
     }
   };
-  if (!isStorageAvailable()) return defaultData;
+}
+
+// 舊版 localStorage 與 IndexedDB 載入後都走同一套正規化，確保格式一致
+function normalizeData(data) {
+  const defaultData = getDefaultData();
+  if (!data || typeof data !== 'object') return defaultData;
+  if (!data.entries || typeof data.entries !== 'object' || Array.isArray(data.entries)) data.entries = {};
+  data.settings = Object.assign({}, defaultData.settings, (data.settings && typeof data.settings === 'object') ? data.settings : {});
+  if (!data.deleted || typeof data.deleted !== 'object' || Array.isArray(data.deleted)) data.deleted = {};
+  if (!Array.isArray(data.trash)) data.trash = [];
+  if (!Array.isArray(data.conflicts)) data.conflicts = [];
+  if (!Array.isArray(data.templates)) data.templates = defaultData.templates.slice();
+  if (!Array.isArray(data.snippets)) data.snippets = defaultData.snippets.slice();
+
+  const cleanEntries = {};
+  Object.keys(data.entries).forEach(date => {
+    const e = data.entries[date];
+    if (!e || typeof e !== 'object') return;
+    const content = String(e.content || '');
+    const tags = Array.isArray(e.tags) ? e.tags.map(t => String(t).trim()).filter(Boolean) : [];
+    const updatedAt = Number(e.updatedAt) || 0;
+    if (!content.trim() && !tags.length) return;
+    cleanEntries[date] = { content, tags, updatedAt: updatedAt || Date.now(), base: Number(e.base) || 0 };
+  });
+  data.entries = cleanEntries;
+
+  data.templates = data.templates.map((t, i) => ({ id: String(t?.id || ('tpl-' + i)), name: String(t?.name || '範本').slice(0, 40), content: String(t?.content || '') })).filter(t => t.name.trim());
+  data.snippets = data.snippets.map((s, i) => ({ id: String(s?.id || ('snp-' + i)), name: String(s?.name || '片段').slice(0, 40), content: String(s?.content || '') })).filter(s => s.name.trim());
+  if (!data.templates.length) data.templates = defaultData.templates.slice();
+  if (!data.snippets.length) data.snippets = defaultData.snippets.slice();
+  if (!data.settings.systemPrompt) data.settings.systemPrompt = DEFAULT_SYSTEM_PROMPT;
+  if (!['system', 'light', 'dark'].includes(data.settings.theme)) data.settings.theme = 'system';
+  if (typeof data.settings.reminderEnabled !== 'boolean') data.settings.reminderEnabled = false;
+  if (!/^\d{2}:\d{2}$/.test(String(data.settings.reminderTime || ''))) data.settings.reminderTime = '20:00';
+  if (typeof data.settings.reminderWeekdaysOnly !== 'boolean') data.settings.reminderWeekdaysOnly = true;
+  return data;
+}
+
+function loadDataFromLocalStorage() {
+  if (!isStorageAvailable()) return getDefaultData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultData;
-    const data = JSON.parse(raw);
-    if (!data.entries) data.entries = {};
-    if (!data.settings) data.settings = defaultData.settings;
-    if (!data.settings.sheetUrl) data.settings.sheetUrl = '';
-    if (!data.settings.sheetToken) data.settings.sheetToken = '';
-    if (!data.deleted) data.deleted = {};
-    if (!Array.isArray(data.trash)) data.trash = [];
-    if (!Array.isArray(data.conflicts)) data.conflicts = [];
-    if (!Array.isArray(data.templates)) data.templates = defaultData.templates.slice();
-    if (!Array.isArray(data.snippets)) data.snippets = defaultData.snippets.slice();
-    data.templates = data.templates.map((t, i) => ({ id: String(t?.id || ('tpl-' + i)), name: String(t?.name || '範本').slice(0, 40), content: String(t?.content || '') })).filter(t => t.name.trim());
-    data.snippets = data.snippets.map((s, i) => ({ id: String(s?.id || ('snp-' + i)), name: String(s?.name || '片段').slice(0, 40), content: String(s?.content || '') })).filter(s => s.name.trim());
-    if (!data.templates.length) data.templates = defaultData.templates.slice();
-    if (!data.snippets.length) data.snippets = defaultData.snippets.slice();
-    if (!data.settings.systemPrompt) data.settings.systemPrompt = DEFAULT_SYSTEM_PROMPT;
-    if (!['system', 'light', 'dark'].includes(data.settings.theme)) data.settings.theme = 'system';
-    if (typeof data.settings.reminderEnabled !== 'boolean') data.settings.reminderEnabled = false;
-    if (!/^\d{2}:\d{2}$/.test(String(data.settings.reminderTime || ''))) data.settings.reminderTime = '20:00';
-    if (typeof data.settings.reminderWeekdaysOnly !== 'boolean') data.settings.reminderWeekdaysOnly = true;
-    return data;
+    if (!raw) return getDefaultData();
+    return normalizeData(JSON.parse(raw));
   } catch (e) {
     window._storageDisabled = true;
-    return defaultData;
+    return getDefaultData();
   }
 }
 
-function saveData(data) {
-  if (!isStorageAvailable() || window._storageDisabled) return;
-  let ok = false;
+function saveDataToLocalStorage(data) {
+  if (!isStorageAvailable() || window._storageDisabled) return false;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    ok = true;
   } catch (e) {
     window._storageDisabled = true;
     showStorageWarning();
+    return false;
   }
-  // 容量檢查放在寫入的 try 之外，避免檢查本身出錯被誤判成寫入失敗
-  if (ok) { try { checkStorageCapacity(); } catch (e) {} }
+  try { checkStorageCapacity(); } catch (e) {}
+  return true;
 }
 
-let appData = loadData();
+// ========== IndexedDB ==========
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) { reject(new Error('此瀏覽器不支援 IndexedDB')); return; }
+    let req;
+    try { req = indexedDB.open(DB_NAME, DB_VERSION); }
+    catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('entries')) db.createObjectStore('entries', { keyPath: 'date' });
+      if (!db.objectStoreNames.contains('deleted')) db.createObjectStore('deleted', { keyPath: 'date' });
+      if (!db.objectStoreNames.contains('trash')) {
+        const s = db.createObjectStore('trash', { keyPath: 'id' });
+        s.createIndex('deletedAt', 'deletedAt');
+      }
+      if (!db.objectStoreNames.contains('conflicts')) {
+        const s = db.createObjectStore('conflicts', { keyPath: 'id' });
+        s.createIndex('savedAt', 'savedAt');
+      }
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error || new Error('IndexedDB 開啟失敗'));
+    req.onblocked = () => reject(new Error('IndexedDB 被其他分頁鎖定'));
+  });
+}
+function idbReq(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function idbTxDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('交易失敗'));
+    tx.onabort = () => reject(tx.error || new Error('交易取消'));
+  });
+}
+function idbGetAll(db, store) {
+  return idbReq(db.transaction(store, 'readonly').objectStore(store).getAll());
+}
+
+// 首次升級：把舊 localStorage 資料原子性搬進 IndexedDB，成功後保留舊資料當備份
+async function idbMigrateIfNeeded(db) {
+  const version = await idbReq(db.transaction('meta', 'readonly').objectStore('meta').get('schemaVersion'));
+  if (version && Number(version.value) >= 1) return false;
+  let legacy = null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) legacy = normalizeData(JSON.parse(raw));
+  } catch (e) { legacy = null; }
+  const data = legacy || getDefaultData();
+  const tx = db.transaction(['entries', 'deleted', 'trash', 'conflicts', 'meta'], 'readwrite');
+  const entries = tx.objectStore('entries');
+  const deleted = tx.objectStore('deleted');
+  const trash = tx.objectStore('trash');
+  const conflicts = tx.objectStore('conflicts');
+  const meta = tx.objectStore('meta');
+  entries.clear(); deleted.clear(); trash.clear(); conflicts.clear(); meta.clear();
+  Object.keys(data.entries).forEach(date => entries.put(Object.assign({ date }, data.entries[date])));
+  Object.keys(data.deleted || {}).forEach(date => deleted.put({ date, ts: Number(data.deleted[date]) || 0 }));
+  (data.trash || []).forEach(t => { if (t && t.id) trash.put(t); });
+  (data.conflicts || []).forEach(c => { if (c && c.id) conflicts.put(c); });
+  meta.put({ key: 'settings', value: data.settings });
+  meta.put({ key: 'templates', value: data.templates });
+  meta.put({ key: 'snippets', value: data.snippets });
+  meta.put({ key: 'schemaVersion', value: 1 });
+  await idbTxDone(tx);
+  return !!legacy;
+}
+
+async function idbLoadAll(db) {
+  const [entries, deleted, trash, conflicts, meta] = await Promise.all([
+    idbGetAll(db, 'entries'), idbGetAll(db, 'deleted'), idbGetAll(db, 'trash'),
+    idbGetAll(db, 'conflicts'), idbGetAll(db, 'meta')
+  ]);
+  const data = getDefaultData();
+  data.entries = {};
+  entries.forEach(e => {
+    if (!e || !e.date) return;
+    const { date, ...rest } = e;
+    data.entries[date] = rest;
+  });
+  data.deleted = {};
+  deleted.forEach(d => { if (d && d.date) data.deleted[d.date] = Number(d.ts) || 0; });
+  data.trash = trash.filter(Boolean);
+  data.conflicts = conflicts.filter(Boolean);
+  const metaMap = {};
+  meta.forEach(m => { if (m && m.key) metaMap[m.key] = m.value; });
+  if (metaMap.settings) data.settings = metaMap.settings;
+  if (Array.isArray(metaMap.templates)) data.templates = metaMap.templates;
+  if (Array.isArray(metaMap.snippets)) data.snippets = metaMap.snippets;
+  return normalizeData(data);
+}
+
+// 寫入策略：appData 仍是記憶體唯一來源；saveData 為同步介面，內部排隊做 diff 寫入
+const Store = {
+  mode: 'pending',
+  db: null,
+  last: null,
+  timer: null,
+  dirty: false,
+  queue: Promise.resolve(),
+  pendingData: null,
+
+  async init() {
+    try {
+      const db = await openIDB();
+      const migrated = await idbMigrateIfNeeded(db);
+      const data = await idbLoadAll(db);
+      this.db = db;
+      this.mode = 'idb';
+      this.last = this.snapshot(data);
+      if (migrated) console.info('[storage] 已將 localStorage 資料遷移至 IndexedDB。');
+      return data;
+    } catch (e) {
+      console.warn('[storage] IndexedDB 不可用，改用 localStorage：', e && e.message);
+      this.mode = 'ls';
+      const data = loadDataFromLocalStorage();
+      this.last = this.snapshot(data);
+      return data;
+    }
+  },
+
+  snapshot(data) {
+    const m = { entries: new Map(), deleted: new Map(), trash: new Map(), conflicts: new Map(), meta: new Map() };
+    Object.keys(data.entries || {}).forEach(date => m.entries.set(date, JSON.stringify(data.entries[date])));
+    Object.keys(data.deleted || {}).forEach(date => m.deleted.set(date, JSON.stringify({ date, ts: Number(data.deleted[date]) || 0 })));
+    (data.trash || []).forEach(t => { if (t && t.id) m.trash.set(String(t.id), JSON.stringify(t)); });
+    (data.conflicts || []).forEach(c => { if (c && c.id) m.conflicts.set(String(c.id), JSON.stringify(c)); });
+    m.meta.set('settings', JSON.stringify(data.settings || {}));
+    m.meta.set('templates', JSON.stringify(data.templates || []));
+    m.meta.set('snippets', JSON.stringify(data.snippets || []));
+    return m;
+  },
+
+  markDirty(data) {
+    this.pendingData = data;
+    this.dirty = true;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this.timer = null; this.enqueue(); }, 300);
+  },
+
+  enqueue() {
+    if (!this.dirty) return;
+    const data = this.pendingData || appData;
+    this.dirty = false;
+    this.queue = this.queue.then(() => this.persist(data)).catch(err => {
+      console.warn('[storage] 儲存失敗：', err);
+      try {
+        setStorageBanner('error', '資料寫入 IndexedDB 失敗（可能空間不足或瀏覽器限制）。內容仍在本頁記憶體中，請先「更多 → 匯出備份」。');
+      } catch (e) {}
+    });
+  },
+
+  async persist(data) {
+    if (this.mode !== 'idb' || !this.db) { saveDataToLocalStorage(data); return; }
+    const next = this.snapshot(data);
+    const plan = {
+      entries: { puts: [], dels: [] },
+      deleted: { puts: [], dels: [] },
+      trash: { puts: [], dels: [] },
+      conflicts: { puts: [], dels: [] },
+      meta: { puts: [], dels: [] }
+    };
+    const diff = (name, cur, prev, makePut) => {
+      const p = plan[name];
+      cur.forEach((sig, key) => { if (prev.get(key) !== sig) p.puts.push(makePut(key)); });
+      prev.forEach((sig, key) => { if (!cur.has(key)) p.dels.push(key); });
+    };
+    diff('entries', next.entries, this.last.entries, date => Object.assign({ date }, data.entries[date]));
+    diff('deleted', next.deleted, this.last.deleted, date => ({ date, ts: Number(data.deleted[date]) || 0 }));
+    diff('trash', next.trash, this.last.trash, id => (data.trash || []).find(t => String(t.id) === id));
+    diff('conflicts', next.conflicts, this.last.conflicts, id => (data.conflicts || []).find(c => String(c.id) === id));
+    diff('meta', next.meta, this.last.meta, key => ({ key, value: data[key] }));
+
+    const stores = Object.keys(plan).filter(name => plan[name].puts.length || plan[name].dels.length);
+    if (!stores.length) { this.last = next; return; }
+    const tx = this.db.transaction(stores, 'readwrite');
+    stores.forEach(name => {
+      const os = tx.objectStore(name);
+      plan[name].puts.forEach(v => { if (v) os.put(v); });
+      plan[name].dels.forEach(k => os.delete(k));
+    });
+    await idbTxDone(tx);
+    this.last = next;
+    try {
+      const warn = document.getElementById('storageWarning');
+      if (warn && warn.dataset.kind === 'error') warn.remove();
+    } catch (e) {}
+    try { checkStorageCapacity(); } catch (e) {}
+    broadcastSaved();
+  },
+
+  async flush() {
+    clearTimeout(this.timer); this.timer = null;
+    if (this.dirty) this.enqueue();
+    await this.queue;
+  }
+};
+
+let storageMode = 'pending';
+let storageReady = false;
+let pendingBootSave = null;
+let dataChannel = null;
+let lastBroadcastAt = 0;
+try {
+  if ('BroadcastChannel' in window) dataChannel = new BroadcastChannel('dwl-data');
+} catch (e) { dataChannel = null; }
+function broadcastSaved() {
+  if (!dataChannel || Date.now() - lastBroadcastAt < 400) return;
+  lastBroadcastAt = Date.now();
+  try { dataChannel.postMessage({ type: 'saved', at: lastBroadcastAt }); } catch (e) {}
+}
+
+function saveData(data) {
+  if (!storageReady) { pendingBootSave = data; return; }
+  if (storageMode === 'ls') { saveDataToLocalStorage(data); return; }
+  Store.markDirty(data);
+}
+
+// 同步介面、非同步寫入；離開頁面前會留在 localStorage 的草稿救援
+function writeDraftJournal(date, entry) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      date,
+      content: String(entry.content || ''),
+      tags: entry.tags || [],
+      updatedAt: Number(entry.updatedAt) || Date.now()
+    }));
+  } catch (e) {}
+}
+function recoverDraftJournal(data) {
+  let raw = null;
+  try { raw = localStorage.getItem(DRAFT_KEY); } catch (e) { return false; }
+  if (!raw) return false;
+  try {
+    const j = JSON.parse(raw);
+    if (!j || !/^\d{4}-\d{2}-\d{2}$/.test(j.date)) { localStorage.removeItem(DRAFT_KEY); return false; }
+    // 草稿若比刪除時間舊，代表該日已被刪除，不能把內容復活
+    const tomb = Number((data.deleted || {})[j.date]) || 0;
+    if (tomb && tomb >= (Number(j.updatedAt) || 0)) {
+      localStorage.removeItem(DRAFT_KEY);
+      return false;
+    }
+    const cur = data.entries[j.date];
+    if (!cur || (Number(j.updatedAt) || 0) > (Number(cur.updatedAt) || 0)) {
+      data.entries[j.date] = {
+        content: String(j.content || ''),
+        tags: Array.isArray(j.tags) ? j.tags.map(t => String(t).trim()).filter(Boolean) : [],
+        updatedAt: Number(j.updatedAt) || Date.now(),
+        base: 0
+      };
+      localStorage.removeItem(DRAFT_KEY);
+      return true;
+    }
+    localStorage.removeItem(DRAFT_KEY);
+  } catch (e) {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e2) {}
+  }
+  return false;
+}
+
+function saveUiPrefs() {
+  try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ theme: getThemePref() })); } catch (e) {}
+}
+
+let appData = getDefaultData();
 let currentDate = getLocalDateString();
 let reviewYear = new Date().getFullYear();
 let reviewMonth = new Date().getMonth();
@@ -1225,6 +1531,7 @@ function doSave() {
   const entry = getEntry(currentDate);
   entry.content = contentEl.value;
   setEntry(currentDate, entry);
+  writeDraftJournal(currentDate, getEntry(currentDate));
   updateSaveStatus(true);
   renderCalendar();
   renderEntryList();
@@ -1279,8 +1586,27 @@ function estimateStorageBytes() {
     return total;
   } catch (e) { return null; }
 }
-function checkStorageCapacity() {
+let lastCapacityCheckAt = 0;
+async function checkStorageCapacity() {
   if (window._storageDisabled) return;
+  if (storageMode === 'idb') {
+    if (Date.now() - lastCapacityCheckAt < 5000) return;
+    lastCapacityCheckAt = Date.now();
+    try {
+      if (!navigator.storage || !navigator.storage.estimate) return;
+      const est = await navigator.storage.estimate();
+      if (!est || !est.quota) return;
+      const ratio = est.usage / est.quota;
+      const banner = $('storageWarning');
+      if (ratio >= STORAGE_WARN_RATIO) {
+        const pct = Math.round(ratio * 100);
+        setStorageBanner('capacity', `瀏覽器儲存空間已使用約 ${pct}%（${(est.usage / 1024 / 1024).toFixed(1)} MB / ${(est.quota / 1024 / 1024).toFixed(0)} MB）。建議到「更多 → 匯出備份」保存資料，並清理舊記錄、回收桶或衝突版本。`);
+      } else if (banner && banner.dataset.kind === 'capacity') {
+        banner.remove();
+      }
+    } catch (e) {}
+    return;
+  }
   const used = estimateStorageBytes();
   if (used === null) return;
   const banner = $('storageWarning');
@@ -2069,11 +2395,11 @@ $('syncBtn').onclick = () => syncNow();
 
 // 開啟／切回頁面／恢復網路時自動拉取，離開頁面時立刻上傳
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { autoSyncToSheet({ keepalive: true }); }
+  if (document.visibilityState === 'hidden') { flushSave(); Store.flush(); autoSyncToSheet({ keepalive: true }); }
   else if (Date.now() - SYNC.lastFull > 30000) syncNow({ silent: true });
 });
 window.addEventListener('online', () => syncNow({ silent: true }));
-window.addEventListener('pagehide', () => { autoSyncToSheet({ keepalive: true }); });
+window.addEventListener('pagehide', () => { flushSave(); Store.flush(); autoSyncToSheet({ keepalive: true }); });
 
 // ========== 外觀主題 ==========
 const THEME_VALUES = ['system', 'light', 'dark'];
@@ -2410,6 +2736,7 @@ $('saveSettingsBtn').onclick = async () => {
   appData.settings.reminderWeekdaysOnly = !!$('reminderWeekdaysOnly').checked;
   saveData(appData);
   applyTheme();
+  saveUiPrefs();
   $('settingsModal').classList.remove('active');
   showToast('設定已儲存');
   if (appData.settings.sheetUrl) syncNow({ silent: true });
@@ -2420,6 +2747,7 @@ $('resetSystemPromptBtn').onclick = () => { $('systemPrompt').value = DEFAULT_SY
 $('themeSelect').onchange = () => {
   appData.settings.theme = THEME_VALUES.includes($('themeSelect').value) ? $('themeSelect').value : 'system';
   saveData(appData);
+  saveUiPrefs();
   applyTheme();
 };
 // 教學
@@ -2449,6 +2777,8 @@ $('clearLocalBtn').onclick = async () => {
   appData.deleted = {};
   appData.trash = [];
   appData.conflicts = [];
+  // 一併移除舊版備份與草稿，避免使用者以為已清空、降級時又復活
+  try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(DRAFT_KEY); } catch (e) {}
   saveData(appData);
   loadEditor(getLocalDateString(), { focus: false });
   renderTagFilters();
@@ -2617,6 +2947,7 @@ function mergeNamedItems(local, incoming) {
 function applyBackup(b, mode) {
   flushSave();
   clearTimeout(SYNC.timer); SYNC.timer = null;
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
   appData.conflicts = Array.isArray(appData.conflicts) ? appData.conflicts : [];
   let added = 0, updated = 0, kept = 0;
   if (mode === 'replace') {
@@ -2741,6 +3072,7 @@ function deleteCurrentDay() {
   clearTimeout(saveTimer); saveTimer = null;
   contentEl.value = '';
   setEntry(currentDate, { content: '', tags: [] });
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
   updateCharCount();
   refreshAfterTagChange();
   // 內容已清空，直接回到可輸入的編輯模式，不再停留在空白預覽
@@ -2866,18 +3198,62 @@ document.addEventListener('keydown', e => {
 });
 
 // ========== 初始化 ==========
-appData = loadData();
-fixBadYearsInData();
-applyTheme();
-if (window._storageDisabled) showStorageWarning();
-else checkStorageCapacity();
-renderTagFilters();
-renderTemplateMenu('template');
-renderTemplateMenu('snippet');
-renderTodoPanel();
-loadEditor(currentDate);
-configureReminder();
-if (getSheetUrl()) syncNow({ silent: true });
+// 其他分頁儲存後，若目前沒有正在輸入的內容就重新載入，避免覆蓋未儲存的編輯
+async function handleExternalSave() {
+  if (Store.mode !== 'idb' || !Store.db) return;
+  if (document.activeElement === contentEl || saveTimer) return;
+  if (document.querySelector('.modal-overlay.active')) return;
+  try {
+    const data = await idbLoadAll(Store.db);
+    if (document.activeElement === contentEl || saveTimer) return;
+    appData = data;
+    Store.last = Store.snapshot(data);
+    applyTheme();
+    renderTagFilters();
+    renderTemplateMenu('template');
+    renderTemplateMenu('snippet');
+    renderTodoPanel();
+    loadEditor(currentDate, { focus: false, keepView: true });
+    renderCalendar();
+    renderEntryList();
+    showToast('已同步其他分頁的變更。', 'success');
+  } catch (e) {}
+}
+
+async function bootstrap() {
+  let data;
+  try {
+    data = await Store.init();
+  } catch (e) {
+    Store.mode = 'ls';
+    data = loadDataFromLocalStorage();
+  }
+  storageMode = Store.mode === 'idb' ? 'idb' : 'ls';
+  storageReady = true;
+  window.__dwlStorageMode = storageMode;
+  window.__dwlStorageReady = true;
+  appData = data;
+  if (recoverDraftJournal(appData)) saveData(appData);
+  pendingBootSave = null;
+
+  fixBadYearsInData();
+  applyTheme();
+  saveUiPrefs();
+  if (storageMode === 'idb' && navigator.storage && navigator.storage.persist) {
+    try { navigator.storage.persist(); } catch (e) {}
+  }
+  if (window._storageDisabled) showStorageWarning();
+  else checkStorageCapacity();
+  renderTagFilters();
+  renderTemplateMenu('template');
+  renderTemplateMenu('snippet');
+  renderTodoPanel();
+  loadEditor(currentDate);
+  configureReminder();
+  if (getSheetUrl()) syncNow({ silent: true });
+  if (dataChannel) dataChannel.onmessage = handleExternalSave;
+}
+bootstrap();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
