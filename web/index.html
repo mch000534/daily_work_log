@@ -248,7 +248,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* markdown 預覽 */
 #preview[hidden] { display: none; }
-#preview { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; font-size: 1.02rem; line-height: 1.75; word-break: break-word; }
+#preview { touch-action: pan-y; flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; font-size: 1.02rem; line-height: 1.75; word-break: break-word; }
 .md > :first-child { margin-top: 0; }
 .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 1.2em 0 .5em; line-height: 1.35; }
 .md h1 { font-size: 1.6rem; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
@@ -2724,6 +2724,35 @@ $('preview').addEventListener('change', e => {
   doSave();
   renderPreview();
 });
+
+// 預覽（非編輯）模式的左右滑動切換日期：向右滑＝前一天，向左滑＝後一天。
+// 純函式：位移太短、垂直成分為主（捲動內容）或耗時過長（拖曳選取）時回傳 0。
+const SWIPE_MIN_DX = 60, SWIPE_MAX_MS = 700;
+function swipeDayDelta(dx, dy, ms) {
+  if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) <= Math.abs(dy) * 1.5) return 0;
+  if (ms > SWIPE_MAX_MS) return 0;
+  return dx > 0 ? -1 : 1;
+}
+(function () {
+  const el = $('preview');
+  let start = null;
+  el.addEventListener('touchstart', e => {
+    // 只處理單指；表格與程式碼區塊本身可橫向捲動，核取方塊、連結要保留原本的點按
+    const t = e.target;
+    if (e.touches.length !== 1 || (t.closest && t.closest('pre, table, a, input'))) { start = null; return; }
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  el.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    const s = start; start = null;
+    if (!s || !previewMode || !e.changedTouches.length) return;
+    if (window.getSelection && window.getSelection().toString()) return;   // 正在選取文字，不切換
+    const c = e.changedTouches[0];
+    const delta = swipeDayDelta(c.clientX - s.x, c.clientY - s.y, Date.now() - s.t);
+    // keepView：切到沒有內容的日期時仍停在預覽，才能連續往前後瀏覽
+    if (delta) loadEditor(shiftDate(currentDate, delta), { keepView: true, focus: false });
+  }, { passive: true });
+})();
 
 // ========== 事件綁定 ==========
 contentEl.addEventListener('input', () => {
