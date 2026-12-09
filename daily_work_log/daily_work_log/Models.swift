@@ -214,6 +214,58 @@ nonisolated struct AppSettings: Codable, Equatable, Sendable {
         normalize()
     }
 
+    /// 寫入本機資料檔時刻意省略 apiKey、sheetToken、sheetUrl：這三項存於 Keychain（見 Keychain.swift）。
+    /// 解碼時仍會讀取它們，只是為了把舊版檔案內的值搬移過去。
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(apiBase, forKey: .apiBase)
+        try c.encode(model, forKey: .model)
+        try c.encode(systemPrompt, forKey: .systemPrompt)
+        try c.encode(theme, forKey: .theme)
+        try c.encode(reminderEnabled, forKey: .reminderEnabled)
+        try c.encode(reminderTime, forKey: .reminderTime)
+        try c.encode(reminderWeekdaysOnly, forKey: .reminderWeekdaysOnly)
+    }
+
+    // MARK: - 機密資料與 Keychain
+
+    /// 啟動時以 Keychain 的值為準；若舊版資料檔內還留有金鑰而 Keychain 沒有，就搬過去。
+    /// 回傳「舊版檔案內含有金鑰」（此時資料檔需要立即改寫以清除明碼）。
+    @discardableResult
+    mutating func restoreSecrets(from keychain: any KeychainStoring) -> Bool {
+        let legacy: [SecretKey: String] = [.apiKey: apiKey, .sheetToken: sheetToken, .sheetUrl: sheetUrl]
+        var hadLegacyValues = false
+        var stored: [SecretKey: String] = [:]
+        for key in SecretKey.allCases {
+            let fromKeychain = keychain.read(key)
+            if fromKeychain.isEmpty, let old = legacy[key], !old.isEmpty {
+                hadLegacyValues = true
+                keychain.write(old, for: key)
+                stored[key] = old
+            } else {
+                stored[key] = fromKeychain
+            }
+        }
+        apiKey = stored[.apiKey] ?? ""
+        sheetToken = stored[.sheetToken] ?? ""
+        sheetUrl = stored[.sheetUrl] ?? ""
+        return hadLegacyValues
+    }
+
+    /// 儲存設定時把三個機密欄位寫入 Keychain。回傳是否全部成功。
+    func storeSecrets(in keychain: any KeychainStoring) -> Bool {
+        var ok = true
+        ok = keychain.write(apiKey, for: .apiKey) && ok
+        ok = keychain.write(sheetToken, for: .sheetToken) && ok
+        ok = keychain.write(sheetUrl, for: .sheetUrl) && ok
+        return ok
+    }
+
+    var trimmedSheetToken: String { sheetToken.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// 已設定同步網址卻沒有同步密碼：任何知道網址的人都能讀寫試算表
+    var hasMissingSyncToken: Bool { syncEnabled && trimmedSheetToken.isEmpty }
+
     static func isValidTime(_ time: String) -> Bool {
         let parts = time.split(separator: ":")
         guard parts.count == 2, parts[0].count == 2, parts[1].count == 2,

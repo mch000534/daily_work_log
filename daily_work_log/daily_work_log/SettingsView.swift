@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var isFetchingModels = false
     @State private var showClearConfirm = false
     @State private var showSecondConfirm = false
+    @State private var generatedToken = false
 
     init(initial: AppSettings) {
         _draft = State(initialValue: initial)
@@ -159,7 +160,7 @@ struct SettingsView: View {
         } header: {
             Text("AI 整理（BYOK）")
         } footer: {
-            Text("支援 OpenAI 相容 API（OpenAI、Groq、DeepSeek 等）。金鑰僅存在本機裝置。")
+            Text("支援 OpenAI 相容 API（OpenAI、Groq、DeepSeek 等）。API Key 存於系統 Keychain，不會寫入本機資料檔，也不會進入裝置備份。")
         }
     }
 
@@ -197,11 +198,28 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(showSyncToken ? "隱藏同步密碼" : "顯示同步密碼")
             }
+            if draft.syncEnabled && draft.trimmedSheetToken.isEmpty {
+                Label("未設定同步密碼：任何知道 Apps Script 網址的人都能讀寫你的試算表。", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            Button {
+                draft.sheetToken = KeychainStore.randomToken()
+                showSyncToken = true
+                generatedToken = true
+            } label: {
+                Label("產生隨機密碼", systemImage: "dice")
+            }
+            if generatedToken {
+                Text("請把上方密碼填進 Apps Script 第一行的 TOKEN，並重新部署。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             NavigationLink("Google 試算表設定教學") { TutorialView() }
         } header: {
             Text("Google 試算表同步")
         } footer: {
-            Text("部署 Apps Script 後貼上「網頁應用程式」網址。設定後會自動雙向同步：開啟或回到 App 時拉取，編輯停止後約 2 秒自動上傳。與 Web 版使用同一個試算表即可互通。")
+            Text("部署 Apps Script 後貼上「網頁應用程式」網址，並務必設定同步密碼。設定後會自動雙向同步：開啟或回到 App 時拉取，編輯停止後約 2 秒自動上傳。與 Web 版使用同一個試算表即可互通。")
         }
     }
 
@@ -229,13 +247,21 @@ struct SettingsView: View {
                     final.reminderEnabled = false
                     store.showToast("未授予通知權限，已關閉提醒。")
                 }
-                store.saveSettings(final)
-                dismiss()
+                saveAndClose(final)
             }
         } else {
-            store.saveSettings(settings)
-            dismiss()
+            saveAndClose(settings)
         }
-        store.showToast("設定已儲存")
+    }
+
+    /// 先顯示儲存結果，再交給 store（若 Keychain 寫入失敗，它的錯誤訊息會接著覆蓋上來）
+    private func saveAndClose(_ settings: AppSettings) {
+        if settings.hasMissingSyncToken {
+            store.showToast("設定已儲存。尚未設定同步密碼，任何知道網址的人都能讀寫你的試算表。", kind: .error)
+        } else {
+            store.showToast("設定已儲存")
+        }
+        store.saveSettings(settings)
+        dismiss()
     }
 }

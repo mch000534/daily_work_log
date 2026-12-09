@@ -111,7 +111,7 @@ struct TutorialView: View {
                 step("步驟 2：貼上 Apps Script 程式碼", [
                     "在試算表選單點「擴充功能 → Apps Script」。",
                     "刪除編輯器內原有的 function myFunction() {}。",
-                    "按下方按鈕複製程式碼並貼上。把第一行 const TOKEN = '' 的引號內改成自己的密碼，之後在 App「設定 → 同步密碼」填入同一組，按 ⌘ + S 儲存。"
+                    "按下方按鈕複製程式碼並貼上。務必把第一行 const TOKEN = '' 的引號內改成自己的密碼（留空＝任何知道網址的人都能讀寫你的試算表），之後在 App「設定 → 同步密碼」填入同一組，按 ⌘ + S 儲存。"
                 ])
                 Button {
                     UIPasteboard.general.string = GASSource.code

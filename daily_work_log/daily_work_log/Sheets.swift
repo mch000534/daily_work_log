@@ -286,9 +286,16 @@ struct AIResultView: View {
 
     private func apply(replace: Bool) {
         let current = store.entry(store.currentDate).content
-        let next = replace ? result : (current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                       ? result
-                                       : current.trimmingCharacters(in: .whitespacesAndNewlines) + "\n\n" + Defaults.aiSummaryMarker + "\n" + result)
+        if replace {
+            // 取代會蓋掉當天原始記錄：原內容先移到回收桶，可隨時還原
+            store.replaceEntry(store.currentDate, with: result)
+            dismiss()
+            store.showToast("已取代原文；原有內容已移至「更多 → 回收桶」，可隨時還原。", kind: .success)
+            return
+        }
+        let next = current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? result
+            : current.trimmingCharacters(in: .whitespacesAndNewlines) + "\n\n" + Defaults.aiSummaryMarker + "\n" + result
         store.commitDraft()
         store.setEntry(store.currentDate, content: next, tags: store.entry(store.currentDate).tags)
         dismiss()

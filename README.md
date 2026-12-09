@@ -158,7 +158,7 @@ App 內「設定 → Google 試算表設定教學」（書本圖示按鈕）有�
 | 模型名稱 | 呼叫的模型；可按「取得模型」從 API 清單選擇或手動輸入 | `gpt-4o-mini` |
 | System Prompt | 單日 AI 整理用的系統提示詞（回顧報告使用內建提示詞） | 內建繁體中文摘要提示詞 |
 | Apps Script 網址 | 同步用的網頁應用程式 `/exec` 網址 | 空（不同步） |
-| 同步密碼 | 需與 Apps Script 內 `TOKEN` 相同 | 空 |
+| 同步密碼 | 需與 Apps Script 內 `TOKEN` 相同；未設定時主畫面會顯示警示，設定頁可產生隨機密碼 | 空 |
 | 主題 | 跟隨系統／淺色／深色；只存本機，不寫入備份 | 跟隨系統 |
 | 每日提醒 | 是否提醒、提醒時間、是否僅工作日 | 關閉、`20:00`、僅工作日 |
 | 每日範本／快速片段 | 在「管理範本與片段」中增刪；存於 IndexedDB 獨立資料 | 內建晨會／下班回顧；待辦／阻塞／明日計畫 |
@@ -216,7 +216,7 @@ Service Worker 為網路優先，重新整理即可取得新版；若仍是舊�
 
 ## 🔒 隱私與安全注意
 
-- Web 版的 API Key 與同步密碼以明碼存於本機 IndexedDB（`meta` store），請勿在不信任的共用電腦上使用；iOS 版則存於 App 沙盒的 JSON 檔。
+- Web 版的 API Key 與同步密碼以明碼存於本機 IndexedDB（`meta` store），請勿在不信任的共用電腦上使用；iOS 版則存於系統 Keychain，不寫入資料檔。
 - 眼睛圖示可短暫顯示 API Key 與同步密碼，核對時請留意身旁螢幕與螢幕錄製；關閉設定視窗即自動回復隱藏。
 - 匯出備份已排除 API Key、同步密碼與同步網址；備份檔仍含有工作紀錄內容，請勿公開或傳給他人。
 - 請務必設定同步密碼，否則任何知道 Apps Script 網址的人都能讀寫你的試算表。
@@ -238,8 +238,8 @@ Service Worker 為網路優先，重新整理即可取得新版；若仍是舊�
 
 | 項目 | Web 版 | iOS 版 |
 |------|--------|--------|
-| 本機儲存 | IndexedDB | App 沙盒內的單一 JSON 檔（`Library/Application Support/daily_work_log/data.json`） |
-| API Key 與同步密碼 | 明碼存於本機 IndexedDB | 明碼存於上述 JSON 檔（受 iOS 沙盒與裝置資料保護，尚未另外放入 Keychain） |
+| 本機儲存 | IndexedDB | App 沙盒內的單一 JSON 檔（`Library/Application Support/daily_work_log/data.json`），裝置鎖定後無法讀取 |
+| API Key、同步密碼與 Apps Script 網址 | 明碼存於本機 IndexedDB | 存於 iOS Keychain，不寫入資料檔，也不會進入裝置備份；換機或回復備份後需重新填寫 |
 | 插入範本／片段 | 插在游標位置 | 接在內容結尾（前一行未換行時先補換行） |
 | 每日提醒 | 開啟頁面時以計時器檢查 | 系統本地通知：排定未來 14 天，今天已有記錄就跳過，每次寫入或回到 App 時重新排定 |
 | 快速鍵 | `Alt+←／→`、`Alt+T`、`Alt+P`、`Ctrl/⌘+K` | 外接鍵盤：`⌘[`、`⌘]`、`⌘T`、`⌘P` |
@@ -254,6 +254,7 @@ Service Worker 為網路優先，重新整理即可取得新版；若仍是舊�
 | `Models.swift`、`Day.swift` | 資料模型、預設值、日期工具與統計 |
 | `Store.swift` | 唯一資料來源：本機儲存、自動儲存、記錄／回收桶／衝突版本操作 |
 | `Backup.swift`、`JSONValue.swift` | 備份匯出／匯入（與 Web 版格式相同）、寬鬆的 JSON 解析 |
+| `Keychain.swift` | API Key、同步密碼與同步網址的 Keychain 存取 |
 | `SheetsSync.swift`、`GASSource.swift` | Google 試算表雙向同步、內建的 Apps Script 範本 |
 | `AIClient.swift` | OpenAI 相容 API（單日整理、回顧報告、取得模型） |
 | `Reminders.swift` | 每日提醒通知 |

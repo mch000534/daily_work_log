@@ -345,6 +345,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 #storageWarning{display:flex;gap:8px;align-items:flex-start;background:var(--surface-2);color:var(--text);padding:8px 16px;font-size:.88rem;border-bottom:1px solid var(--border);border-left:3px solid var(--danger)}
 #storageWarning[data-kind="capacity"]{border-left-color:#d97706}
 #storageWarning .i{flex:none;margin-top:2px}
+#syncTokenWarning{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--surface-2);color:var(--text);padding:8px 16px;font-size:.88rem;border-bottom:1px solid var(--border);border-left:3px solid #d97706}
+#syncTokenWarning .body{display:flex;gap:8px;align-items:flex-start;flex:1;min-width:0}
+#syncTokenWarning .i{flex:none;margin-top:2px}
+#syncTokenWarning .btn{flex:none}
 .trash-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .trash-item{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:8px;padding:10px 12px;flex-wrap:wrap}
 .trash-item .meta{flex:1;min-width:160px}
@@ -640,12 +644,15 @@ html[data-theme="dark"] mark.hit { background: #854d0e; color: #fff7ed; }
     <h3 style="margin-top:0" data-page-node-id="8VDD9QTaTc2oqZ94tGKo4L">Google 試算表同步</h3>
     <label for="sheetUrl" data-page-node-id="HdcD2QcPW0Z1oORCbM9COa">Apps Script 網址</label>
     <input type="text" id="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec" data-page-node-id="TpZ0wnobxYCGL25H5dQZ1Y">
-    <label for="sheetToken" data-page-node-id="wf0HyLdXJ6ce5FXhvgUaDu">同步密碼（建議設定）</label>
+    <label for="sheetToken" data-page-node-id="wf0HyLdXJ6ce5FXhvgUaDu">同步密碼（務必設定）</label>
     <div class="secret-field">
       <input type="password" id="sheetToken" autocomplete="off" spellcheck="false" placeholder="與 Apps Script 內 TOKEN 相同" data-page-node-id="VSqwhfrH5Jk6YL0qzLgWwP">
       <button type="button" class="secret-toggle" id="toggleSheetToken" title="顯示同步密碼" aria-label="顯示同步密碼" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
     </div>
-    <p class="hint" data-page-node-id="mvwYHBgwrYYnOjyvzlYpP8">部署 Apps Script 後貼上「網頁應用程式」網址。設定後會自動雙向同步：開啟／切回頁面時拉取，編輯停止後約 2 秒自動上傳。手機與電腦各設定一次即可。</p>
+    <p class="hint" id="syncTokenHint" style="display:none;color:#d97706;">未設定同步密碼：任何知道 Apps Script 網址的人都能讀寫你的試算表。</p>
+    <button id="generateTokenBtn" class="btn" type="button" title="產生一組隨機密碼，貼到 Apps Script 的 TOKEN">產生隨機密碼</button>
+    <p class="hint" id="generatedTokenHint" style="display:none;">請把上方密碼填進 Apps Script 第一行的 TOKEN，並重新部署。</p>
+    <p class="hint" data-page-node-id="mvwYHBgwrYYnOjyvzlYpP8">部署 Apps Script 後貼上「網頁應用程式」網址，並務必設定同步密碼。設定後會自動雙向同步：開啟／切回頁面時拉取，編輯停止後約 2 秒自動上傳。手機與電腦各設定一次即可。</p>
     <button id="openTutorialBtn" class="btn" type="button" style="margin-top:8px;" data-page-node-id="7xoU0tjSYsBn2JUqLKo1ok"><svg class="i" aria-hidden="true" data-page-node-id="Uu46qohvabbdTU2ceXpOt3"><use href="#i-book" data-page-node-id="sJLyCM9xqPdn3KTPIv1dt2"/></svg>Google 試算表設定教學</button>
     <hr data-page-node-id="S4YTbO1gWRIprqF63Siznv">
     <button id="clearLocalBtn" class="btn danger" style="width:100%;justify-content:center;" data-page-node-id="RIda6VPOTjRVCfcNArhFB3">清除所有本地記錄（含回收桶與衝突版本）</button>
@@ -674,7 +681,7 @@ html[data-theme="dark"] mark.hit { background: #854d0e; color: #fff7ed; }
     <ol class="tut" data-page-node-id="iYU6BeIcCOIA4AApGl9P7M">
       <li data-page-node-id="fqNzNwmtuqsW7mPPi1ue6F">在試算表選單點「<strong data-page-node-id="rwAkEp54ldAHdzLgGx371D">擴充功能 → Apps Script</strong>」。</li>
       <li data-page-node-id="MtZAL15olq6HxYySyE4hM6">刪除編輯器內原有的 <code data-page-node-id="lInXoQ3Y93vrhP0AA0Fq9N">function myFunction() {}</code>。</li>
-      <li data-page-node-id="qJiaePwLdEh6Ab4L0gEG4x">按下方按鈕複製程式碼並貼上。<strong data-page-node-id="mlCNnT2Bsci4pvaCo9igxI">把第一行 <code data-page-node-id="ziPJTF1eaFQJF2Ht00WHYz">const TOKEN = ''</code> 的引號內改成自己的密碼</strong>（例如 <code data-page-node-id="szgFGMTJKtjEBSjLmrA7PN">'my-secret-123'</code>），之後在 App「設定 → 同步密碼」填入同一組，按 <code data-page-node-id="UHNFWn1sc5JHj2SbVOZSxk">Ctrl/⌘ + S</code> 儲存。</li>
+      <li data-page-node-id="qJiaePwLdEh6Ab4L0gEG4x">按下方按鈕複製程式碼並貼上。<strong data-page-node-id="mlCNnT2Bsci4pvaCo9igxI">把第一行 <code data-page-node-id="ziPJTF1eaFQJF2Ht00WHYz">const TOKEN = ''</code> 的引號內改成自己的密碼</strong>（留空＝任何知道網址的人都能讀寫你的試算表；例如 <code data-page-node-id="szgFGMTJKtjEBSjLmrA7PN">'my-secret-123'</code>），之後在 App「設定 → 同步密碼」填入同一組，按 <code data-page-node-id="UHNFWn1sc5JHj2SbVOZSxk">Ctrl/⌘ + S</code> 儲存。</li>
     </ol>
     <div style="display:flex;gap:8px;margin:8px 0;" data-page-node-id="aDAtMSMcMUfQ3yG7YrpYOh">
       <button id="copyGasBtn" class="btn primary" type="button" data-page-node-id="lsWpqDMjZMpOKKj1Sj2Ijl">複製程式碼</button>
@@ -1577,6 +1584,42 @@ function setStorageBanner(kind, text) {
   warn.lastChild.textContent = text;
 }
 
+// ========== 同步密碼警示 ==========
+// 已設定 Apps Script 網址卻沒有同步密碼時，任何知道網址的人都能讀寫試算表
+function hasMissingSyncToken(s) {
+  s = s || (appData && appData.settings) || {};
+  return !!(s.sheetUrl || '').trim() && !(s.sheetToken || '').trim();
+}
+// 頁面頂端的警示列（與儲存空間警示分開，兩者可同時存在）
+function renderSyncTokenBanner() {
+  let warn = $('syncTokenWarning');
+  if (!hasMissingSyncToken()) { if (warn) warn.remove(); return; }
+  if (!warn) {
+    warn = document.createElement('div');
+    warn.id = 'syncTokenWarning';
+    warn.innerHTML = '<span class="body"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><span></span></span><button type="button" class="btn" id="syncTokenSettingsBtn">前往設定</button>';
+    $('warnSlot').appendChild(warn);
+    warn.querySelector('#syncTokenSettingsBtn').onclick = () => openSettings();
+  }
+  warn.querySelector('.body > span:last-child').textContent = '未設定同步密碼：任何知道 Apps Script 網址的人都能讀寫你的試算表。';
+}
+// 設定視窗內，依輸入框目前的內容即時顯示或隱藏提示
+function renderSyncTokenHint() {
+  const missing = !$('sheetToken').value.trim() && !!$('sheetUrl').value.trim();
+  const hint = $('syncTokenHint');
+  if (!hint) return;
+  hint.style.display = missing ? 'block' : 'none';
+}
+// 產生容易抄寫的隨機密碼（已剔除 0/O、1/l/I 等易混淆字元），使用瀏覽器的密碼學安全亂數
+function randomSyncToken(length) {
+  length = length || 24;
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = new Uint8Array(length);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
+}
+
 function showStorageWarning() {
   setStorageBanner('disabled', '目前環境無法使用本機儲存（沙盒限制或配額已滿）。資料僅暫存在記憶體中，關閉頁面即消失。請使用「匯出備份」定期儲存，或將此檔案下載後用瀏覽器直接開啟。');
 }
@@ -2471,6 +2514,8 @@ function openSettings() {
   resetModelPicker();
   // 每次開啟設定都回到隱藏，避免離開後金鑰仍顯示在螢幕上
   SECRET_FIELDS.forEach(f => setSecretVisible(f, false));
+  renderSyncTokenHint();
+  $('generatedTokenHint').style.display = 'none';
   $('settingsModal').classList.add('active');
 }
 
@@ -2824,9 +2869,22 @@ $('saveSettingsBtn').onclick = async () => {
   applyTheme();
   saveUiPrefs();
   $('settingsModal').classList.remove('active');
-  showToast('設定已儲存');
+  renderSyncTokenBanner();
+  if (hasMissingSyncToken()) showToast('設定已儲存。尚未設定同步密碼，任何知道網址的人都能讀寫你的試算表。', 'error');
+  else showToast('設定已儲存');
   if (appData.settings.sheetUrl) syncNow({ silent: true });
   await configureReminder();
+};
+// 同步密碼：即時提示、產生隨機密碼
+$('sheetUrl').addEventListener('input', renderSyncTokenHint);
+$('sheetToken').addEventListener('input', () => { renderSyncTokenHint(); $('generatedTokenHint').style.display = 'none'; });
+$('generateTokenBtn').onclick = () => {
+  $('sheetToken').value = randomSyncToken();
+  const field = SECRET_FIELDS.find(f => f.input === 'sheetToken');
+  if (field) setSecretVisible(field, true);            // 顯示明文，方便抄到 Apps Script
+  renderSyncTokenHint();
+  $('generatedTokenHint').style.display = 'block';
+  showToast('已產生隨機密碼，請按「儲存」，並把同一組填進 Apps Script 的 TOKEN 後重新部署。');
 };
 $('resetSystemPromptBtn').onclick = () => { $('systemPrompt').value = DEFAULT_SYSTEM_PROMPT; };
 // 主題為介面偏好，改變時立即套用並寫入本機（不進備份檔）
@@ -2873,9 +2931,21 @@ $('clearLocalBtn').onclick = async () => {
 };
 
 $('applyReplaceBtn').onclick = () => {
+  flushSave();
+  // 取代會蓋掉當天原始記錄：原內容先移到回收桶，可隨時還原
+  const original = contentEl.value;
+  const originalTags = (getEntry(currentDate).tags || []).slice();
+  if (original.trim() || originalTags.length) {
+    appData.trash = Array.isArray(appData.trash) ? appData.trash : [];
+    appData.trash.unshift({ id: newTrashId(), date: currentDate, content: original, tags: originalTags, deletedAt: Date.now() });
+  }
   contentEl.value = $('aiResult').value;
-  updateCharCount(); autoSave(); if (previewMode) renderPreview();
+  updateCharCount();
+  clearTimeout(saveTimer); saveTimer = null;
+  doSave();                                   // 立即寫入（連同回收桶），不等自動儲存
+  if (previewMode) renderPreview();
   $('aiModal').classList.remove('active');
+  showToast('已取代原文；原有內容已移至「更多 → 回收桶」，可隨時還原。', 'success');
 };
 $('applyAppendBtn').onclick = () => {
   const current = contentEl.value.trim();
@@ -3335,6 +3405,7 @@ async function bootstrap() {
   renderTemplateMenu('snippet');
   renderTodoPanel();
   loadEditor(currentDate);
+  renderSyncTokenBanner();
   configureReminder();
   if (getSheetUrl()) syncNow({ silent: true });
   if (dataChannel) dataChannel.onmessage = handleExternalSave;

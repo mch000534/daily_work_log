@@ -29,6 +29,16 @@ struct EditorView: View {
                     BannerView(text: error, systemImage: "externaldrive.badge.exclamationmark", color: .red)
                         .padding(.horizontal).padding(.top, 4)
                 }
+                if store.data.settings.hasMissingSyncToken {
+                    HStack(spacing: 8) {
+                        BannerView(text: "未設定同步密碼：任何知道 Apps Script 網址的人都能讀寫你的試算表。",
+                                   systemImage: "exclamationmark.triangle.fill", color: .orange)
+                        Button("前往設定") { store.commitDraft(); store.activeSheet = .settings }
+                            .font(.footnote.weight(.medium))
+                            .buttonStyle(.bordered)
+                    }
+                    .padding(.horizontal).padding(.top, 4)
+                }
                 actionBar
                 tagsBar
                 editor

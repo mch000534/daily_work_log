@@ -52,6 +52,7 @@ final class AppStore {
     private(set) var storageError: String?
 
     private let fileURL: URL
+    private let keychain: any KeychainStoring
     private var autosaveTask: Task<Void, Never>?
     private var persistTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
@@ -77,16 +78,21 @@ final class AppStore {
         if Date().timeIntervalSince(lastFullSync) > 30 { syncNow(silent: true) }
     }
 
-    init(fileURL: URL? = nil) {
+    init(fileURL: URL? = nil, keychain: any KeychainStoring = SystemKeychain()) {
         self.fileURL = fileURL ?? AppStore.defaultFileURL()
+        self.keychain = keychain
         let loaded = AppStore.load(from: self.fileURL)
         let today = Day.today()
         // 初始化完成前不能讀取 self 的屬性，一律用區域變數
-        data = loaded.data
+        var loadedData = loaded.data
+        let hadLegacySecrets = loadedData.settings.restoreSecrets(from: keychain)
+        data = loadedData
         currentDate = today
-        draft = loaded.data.entries[today]?.content ?? ""
-        previewMode = !(loaded.data.entries[today]?.trimmedContent.isEmpty ?? true)
+        draft = loadedData.entries[today]?.content ?? ""
+        previewMode = !(loadedData.entries[today]?.trimmedContent.isEmpty ?? true)
         storageError = loaded.error
+        // 舊版資料檔內含明碼金鑰：搬進 Keychain 後立即改寫檔案，把明碼清掉
+        if hadLegacySecrets { persistNow() }
     }
 
     var displayStatus: StatusLine { syncStatus ?? saveStatus }
@@ -132,6 +138,8 @@ final class AppStore {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let bytes = try encoder.encode(data)
             try bytes.write(to: fileURL, options: .atomic)
+            // 裝置鎖定後檔案即無法讀取；首次解鎖前 App 也不會啟動，故不影響正常使用
+            try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: fileURL.path)
             if storageError != nil { storageError = nil }
         } catch {
             storageError = "資料寫入本機失敗（\(error.localizedDescription)）。內容仍在記憶體中，請先「匯出備份」。"
@@ -352,10 +360,24 @@ final class AppStore {
 
     func saveSettings(_ settings: AppSettings) {
         let syncTurnedOn = settings.syncEnabled && !data.settings.syncEnabled
+        let secretsStored = settings.storeSecrets(in: keychain)
         data.settings = settings
-        schedulePersist()
+        persistNow()
         ReminderScheduler.refresh(settings: settings, todayHasEntry: hasEntry(Day.today()))
         if syncTurnedOn { syncNow(silent: true) }
+        if !secretsStored {
+            showToast("API Key 與同步密碼無法寫入系統 Keychain，重新啟動 App 後需要重新輸入。", kind: .error)
+        }
+    }
+
+    /// 以新內容取代某一天的記錄，原內容先移到回收桶（可還原）
+    func replaceEntry(_ date: String, with content: String) {
+        commitDraft()
+        let current = entry(date)
+        if !current.isEmpty {
+            data.trash.insert(TrashItem(date: date, content: current.content, tags: current.tags), at: 0)
+        }
+        setEntry(date, content: content, tags: current.tags)
     }
 
     func updateNamedItems(_ templates: [NamedItem], _ snippets: [NamedItem]) {
