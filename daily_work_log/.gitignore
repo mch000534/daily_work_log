@@ -1,0 +1,15 @@
+# Xcode 使用者資料（每台機器各自不同，不進版本庫）
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# 建置輸出
+.build/
+DerivedData/
+build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# 作業系統
+.DS_Store

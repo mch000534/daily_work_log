@@ -156,13 +156,13 @@ App 內「設定 → Google 試算表設定教學」（書本圖示按鈕）有�
 
 | 檔案 | 說明 |
 |------|------|
-| `index.html` | 整個應用程式（HTML／CSS／JS 皆在此檔，含 Apps Script 範本） |
-| `sw.js` | Service Worker：網路優先、失敗時用快取；不攔截跨網域（Apps Script）請求 |
-| `manifest.webmanifest` | PWA 設定 |
-| `icon.svg`、`icon-*.png` | App 圖示 |
-| `LICENSE` | MIT 授權條款 |
-| `.gitignore` | 排除 `.workbuddy/` 與作業系統暫存檔 |
-| `web/` | Web 版（上述檔案） |
+| `web/index.html` | Web 版整個應用程式（HTML／CSS／JS 皆在此檔，含 Apps Script 範本） |
+| `web/sw.js` | Service Worker：網路優先、失敗時用快取；不攔截跨網域（Apps Script）請求 |
+| `web/manifest.webmanifest` | PWA 設定 |
+| `web/icon.svg`、`web/icon-*.png` | App 圖示 |
+| `web/LICENSE` | MIT 授權條款 |
+| `README.md` | 本說明文件 |
+| `.gitignore` | 排除 `.workbuddy/`、Xcode 使用者資料與作業系統暫存檔 |
 | `daily_work_log/` | iOS App（Xcode 專案，見下方「iOS App」） |
 
 ## ❓ 常見問題（FAQ）
