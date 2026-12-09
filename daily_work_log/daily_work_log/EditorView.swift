@@ -294,10 +294,14 @@ struct EditorView: View {
                     .padding(.horizontal)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { store.setPreview(false) }
                 }
-                .accessibilityHint("點兩下回到編輯")
+                // 手勢掛在整個預覽區（ScrollView）而不是只掛在內容上：
+                // 內容不滿一屏時，下方空白處也要能滑動與雙擊
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { store.setPreview(false) }
+                // 非編輯（預覽）模式可用左右滑動切換日期
+                .simultaneousGesture(swipeToChangeDay)
+                .accessibilityHint("向左或向右滑動切換日期；點兩下回到編輯")
             } else {
                 TextEditor(text: draftBinding)
                     .font(.body)
@@ -317,6 +321,21 @@ struct EditorView: View {
         .background(Color(.systemBackground))
         .animation(.easeInOut(duration: 0.15), value: store.previewMode)
         .onChange(of: store.draft) { _, _ in store.draftChanged() }
+    }
+
+    // MARK: - 左右滑動切換日期（僅預覽模式）
+
+    // 與 ScrollView 的捲動同時辨識：只有水平位移明顯大於垂直位移時才切換日期
+    private var swipeToChangeDay: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                let direction = DaySwipe.direction(dx: value.translation.width, dy: value.translation.height)
+                switch direction {
+                case .previous: store.loadEditor(Day.shift(store.currentDate, by: -1), keepView: true)
+                case .next: store.loadEditor(Day.shift(store.currentDate, by: 1), keepView: true)
+                case nil: break
+                }
+            }
     }
 
     private var footer: some View {

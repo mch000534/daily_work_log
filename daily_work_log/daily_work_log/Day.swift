@@ -18,7 +18,8 @@ private let dayFormatter: DateFormatter = {
 
 private let weekdayNames = ["日", "一", "二", "三", "四", "五", "六"]
 
-enum Day {
+// 日期工具純粹是計算，標記 nonisolated 讓提醒排程等非主執行緒的程式碼也能呼叫
+nonisolated enum Day {
     static let keyPattern = "^\\d{4}-\\d{2}-\\d{2}$"
 
     static var calendar: Calendar { .current }
@@ -129,6 +130,20 @@ enum Day {
         let start = calendar.date(byAdding: .day, value: -back, to: date) ?? date
         let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
         return (string(from: start), string(from: end))
+    }
+}
+
+/// 左右滑動切換日期的手勢判定（純函式，方便獨立驗證）
+enum DaySwipe {
+    enum Direction: Equatable { case previous, next }
+    /// 水平位移至少要這麼長才算一次滑動
+    static let threshold: CGFloat = 60
+
+    /// 回傳滑動方向；位移太短、或垂直成分為主（例如捲動內容）時回傳 nil。
+    /// 向右滑＝前一天（dx > 0），向左滑＝後一天（dx < 0）。
+    static func direction(dx: CGFloat, dy: CGFloat) -> Direction? {
+        guard abs(dx) >= threshold, abs(dx) > abs(dy) * 1.5 else { return nil }
+        return dx > 0 ? .previous : .next
     }
 }
 
