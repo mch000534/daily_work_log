@@ -2,7 +2,7 @@
 
 > 零依賴、單一 HTML 檔的每日工作日誌 PWA：本機自動儲存，可選用 AI 整理／回顧報告與 Google 試算表跨裝置同步。
 
-🔗 **線上使用**：<https://mch000534.github.io/daily_work_log/>
+🔗 **線上使用**：<https://mch000534.github.io/daily_work_log/web/>
 
 ## ✨ 功能亮點
 
