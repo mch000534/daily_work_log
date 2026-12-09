@@ -162,6 +162,8 @@ App 內「設定 → Google 試算表設定教學」（書本圖示按鈕）有�
 | `icon.svg`、`icon-*.png` | App 圖示 |
 | `LICENSE` | MIT 授權條款 |
 | `.gitignore` | 排除 `.workbuddy/` 與作業系統暫存檔 |
+| `web/` | Web 版（上述檔案） |
+| `daily_work_log/` | iOS App（Xcode 專案，見下方「iOS App」） |
 
 ## ❓ 常見問題（FAQ）
 
@@ -211,6 +213,44 @@ Service Worker 為網路優先，重新整理即可取得新版；若仍是舊�
 - 內容只會送往你設定的 AI 服務與你自己的 Apps Script，本專案沒有任何自有後端。
 - 本機儲存接近瀏覽器配額時會顯示容量警示；請定期匯出備份，避免寫入失敗導致資料只留在記憶體。
 - 資料庫使用 IndexedDB；若瀏覽器限制或損壞，App 會退回 `localStorage`，但兩者不會自動互相合併，請以匯出備份為最終保障。
+
+## 📱 iOS App
+
+`daily_work_log/` 內是以 SwiftUI 原生實作的 iOS 版本，功能與資料格式都參照 Web 版：
+
+- **開啟方式**：用 Xcode 開啟 `daily_work_log/daily_work_log.xcodeproj`，選擇 scheme `daily_work_log` 執行（部署目標 iOS 27.2）。沒有第三方套件，不需另外安裝。
+- **功能**：每日記錄與自動儲存、Markdown 預覽（可直接勾選待辦）、標籤、每日範本與快速片段、月曆／搜尋／進階篩選、未完成待辦彙總、本週／本月統計、AI 整理與回顧報告（BYOK）、回收桶、同步衝突版本、備份匯出／匯入、單日 Markdown 匯出、Google 試算表雙向同步、每日提醒、跟隨系統／淺色／深色主題。
+- **與 Web 版互通**：
+  - **試算表同步**：使用同一個 Apps Script 部署與同一組網址／密碼，即可讓 iOS、網頁與其他裝置共用資料；同步規則（較新者為準、衝突另存版本）與 Web 版相同。App 內「設定 → Google 試算表設定教學」提供與 Web 版相同的程式碼。
+  - **備份檔**：格式相同（`dailyWorkLogBackup` v3），iOS 匯出的備份可匯入 Web 版，反之亦然；同樣不含 API Key、同步密碼與同步網址。
+- **與 Web 版不同的地方**：
+
+| 項目 | Web 版 | iOS 版 |
+|------|--------|--------|
+| 本機儲存 | IndexedDB | App 沙盒內的單一 JSON 檔（`Library/Application Support/daily_work_log/data.json`） |
+| API Key 與同步密碼 | 明碼存於本機 IndexedDB | 明碼存於上述 JSON 檔（受 iOS 沙盒與裝置資料保護，尚未另外放入 Keychain） |
+| 插入範本／片段 | 插在游標位置 | 接在內容結尾（前一行未換行時先補換行） |
+| 每日提醒 | 開啟頁面時以計時器檢查 | 系統本地通知：排定未來 14 天，今天已有記錄就跳過，每次寫入或回到 App 時重新排定 |
+| 快速鍵 | `Alt+←／→`、`Alt+T`、`Alt+P`、`Ctrl/⌘+K` | 外接鍵盤：`⌘[`、`⌘]`、`⌘T`、`⌘P` |
+| PWA／Service Worker、多分頁自動同步、儲存容量預警 | 有 | 不適用（iOS 由系統管理） |
+
+  衝突合併還有一處刻意加強：合併後主文的更新時間取「現在」與「勝出版本」較新者，避免本機時鐘較慢時合併結果被試算表判為過期而無法上傳。
+
+- **專案結構**（`daily_work_log/daily_work_log/`）：
+
+| 檔案 | 說明 |
+|------|------|
+| `Models.swift`、`Day.swift` | 資料模型、預設值、日期工具與統計 |
+| `Store.swift` | 唯一資料來源：本機儲存、自動儲存、記錄／回收桶／衝突版本操作 |
+| `Backup.swift`、`JSONValue.swift` | 備份匯出／匯入（與 Web 版格式相同）、寬鬆的 JSON 解析 |
+| `SheetsSync.swift`、`GASSource.swift` | Google 試算表雙向同步、內建的 Apps Script 範本 |
+| `AIClient.swift` | OpenAI 相容 API（單日整理、回顧報告、取得模型） |
+| `Reminders.swift` | 每日提醒通知 |
+| `Markdown.swift`、`MarkdownView.swift` | Markdown 解析與預覽（含可勾選待辦） |
+| `ContentView.swift`、`EditorView.swift`、`ReviewView.swift` | 主容器、「記錄」與「回顧」分頁 |
+| `SettingsView.swift`、`SettingsSubviews.swift`、`Sheets.swift`、`Components.swift` | 設定、範本管理、同步教學、各 modal 與共用元件 |
+
+- **畫面檢查用的啟動參數**（選用）：`-open-review` 直接開在「回顧」分頁；`-open-sheet settings|templates|trash|conflicts|ai|report` 啟動 2 秒後開啟指定視窗。
 
 ## 🤝 貢獻指南
 
