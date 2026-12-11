@@ -33,7 +33,7 @@
 
 **iOS 版**
 
-- Xcode 與 iOS 27.2 以上的模擬器或裝置
+- **Xcode 27.2 或以上**（專案採用 Xcode 27.2 起預設的 JSON 專案格式 `project.xcproj`，舊版 Xcode 無法開啟），以及 iOS 27.2 以上的模擬器或裝置
 - 沒有第三方套件，不需另外安裝（見下方「iOS App」）
 
 ## 🚀 快速開始
@@ -169,6 +169,7 @@ App 內「設定 → Google 試算表設定教學」（書本圖示按鈕）有�
 
 | 檔案 | 說明 |
 |------|------|
+| `index.html` | 倉庫根目錄的導向頁：把 `https://mch000534.github.io/daily_work_log/` 導向 `web/`，讓舊書籤直接進入 App |
 | `web/index.html` | Web 版整個應用程式（HTML／CSS／JS 皆在此檔，含 Apps Script 範本） |
 | `web/sw.js` | Service Worker：網路優先、失敗時用快取；不攔截跨網域（Apps Script）請求 |
 | `web/manifest.webmanifest` | PWA 設定 |
@@ -177,6 +178,9 @@ App 內「設定 → Google 試算表設定教學」（書本圖示按鈕）有�
 | `README.md` | 本說明文件 |
 | `.gitignore` | 排除 `.workbuddy/`、Xcode 使用者資料與作業系統暫存檔 |
 | `daily_work_log/` | iOS App（Xcode 專案，見下方「iOS App」） |
+| `tests/check.mjs` | 靜態檢查（零依賴）：內嵌腳本語法、DOM id、圖示 symbol、Web／iOS 範本與備份格式一致等 |
+| `tests/e2e.cjs` | 瀏覽器實測（需 Playwright）：儲存、備份、同步、預覽與提醒等實際互動 |
+| `.github/workflows/ci.yml` | GitHub Actions：每次推送與 Pull Request 自動執行 `node tests/check.mjs` |
 
 ## ❓ 常見問題（FAQ）
 
@@ -231,7 +235,7 @@ Service Worker 為網路優先，重新整理即可取得新版；若仍是舊�
 
 `daily_work_log/` 內是以 SwiftUI 原生實作的 iOS 版本，功能與資料格式都參照 Web 版：
 
-- **開啟方式**：用 Xcode 開啟 `daily_work_log/daily_work_log.xcodeproj`，選擇 scheme `daily_work_log` 執行（部署目標 iOS 27.2）。沒有第三方套件，不需另外安裝。
+- **開啟方式**：需 **Xcode 27.2 或以上**。用 Xcode 開啟 `daily_work_log/daily_work_log.xcodeproj`，選擇 scheme `daily_work_log` 執行（部署目標 iOS 27.2）。專案檔為 Xcode 27.2 起預設的 JSON 格式（`project.xcproj`），Xcode 27.0／27.1 與更舊版本無法開啟。沒有第三方套件，不需另外安裝。
 - **功能**：每日記錄與自動儲存、Markdown 預覽（可直接勾選待辦）、標籤、每日範本與快速片段、月曆／搜尋／進階篩選、未完成待辦彙總、本週／本月統計、AI 整理與回顧報告（BYOK）、回收桶、同步衝突版本、備份匯出／匯入、單日 Markdown 匯出、Google 試算表雙向同步、每日提醒、跟隨系統／淺色／深色主題。
 - **與 Web 版互通**：
   - **試算表同步**：使用同一個 Apps Script 部署與同一組網址／密碼，即可讓 iOS、網頁與其他裝置共用資料；同步規則（較新者為準、衝突另存版本）與 Web 版相同。App 內「設定 → Google 試算表設定教學」提供與 Web 版相同的程式碼。
@@ -270,8 +274,9 @@ Service Worker 為網路優先，重新整理即可取得新版；若仍是舊�
 
 1. Fork 並建立功能分支。
 2. Web 版直接修改 `web/index.html`（無建置流程），用瀏覽器或 `python3 -m http.server 8000 --directory web` 測試；iOS 版修改 `daily_work_log/daily_work_log/` 內的 Swift 檔，並用 Xcode 測試。
-3. 若修改 Apps Script 範本，請在教學中提醒使用者重新部署（Web 與 iOS 的內建範本需同步更新）。
-4. 提交 Pull Request，並說明變更內容與測試方式。
+3. 送出前執行 `node tests/check.mjs`（零依賴，CI 也會自動執行）；有安裝 Playwright 時可再執行 `node tests/e2e.cjs` 做瀏覽器實測。
+4. 若修改 Apps Script 範本，請在教學中提醒使用者重新部署（Web 與 iOS 的內建範本需同步更新，`tests/check.mjs` 會檢查兩份是否相同）。
+5. 提交 Pull Request，並說明變更內容與測試方式。
 
 ## 📄 授權
 

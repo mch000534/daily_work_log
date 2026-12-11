@@ -1,5 +1,5 @@
 // 網路優先、失敗時用快取：離線也能開啟，且有網路時永遠拿到最新版。不攔截跨網域（Apps Script）請求。
-const CACHE = 'daily-work-log-v3';
+const CACHE = 'daily-work-log-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
